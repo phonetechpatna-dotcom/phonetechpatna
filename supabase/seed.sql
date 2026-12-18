@@ -1,0 +1,15 @@
+insert into public.products(name,brand,category,price,mrp,image,condition,stock,featured,storage,color,variant_group,use_cases) values
+('Apple iPhone 15 Pro','Apple','Smartphones',52999,79999,'/devices/phone.svg','Excellent',5,true,'128 GB','Natural Titanium','iphone-15-pro',null),
+('Samsung Galaxy S23','Samsung','Smartphones',28999,54999,'/devices/phone.svg','Good',5,true,'128 GB','Phantom Black',null,null),
+('Dell Latitude 5420','Dell','Laptops',24999,42999,'/devices/laptop.svg','Good',5,true,'512 GB SSD','Silver','latitude-5420',array['Office work','Study','Web browsing']),
+('Apple Watch Series 8','Apple','Smartwatches',15999,32999,'/devices/watch.svg','Excellent',5,true,'32 GB','Midnight',null,null),
+('Apple iPad 10th Gen','Apple','Tablets',22999,34999,'/devices/tablet.svg','Good',5,true,'64 GB','Silver',null,null),
+('Sony Wireless Headphones','Sony','Audio',3999,7999,'/devices/audio.svg','Excellent',5,false,null,null,null,null),
+('Google Pixel 8','Google','Smartphones',29999,59999,'/devices/phone.svg','Excellent',5,false,'128 GB','Obsidian',null,null),
+('Gaming Controller','Generic','Gaming',1999,3999,'/devices/gaming.svg','New',5,false,null,null,null,null),
+('USB-C Power Bank','Generic','Accessories',999,1999,'/devices/accessories.svg','New',5,false,null,null,null,null),
+('Digital Camera','Generic','Cameras',12999,19999,'/devices/camera.svg','Good',5,false,null,null,null,null),
+('Apple iPhone 15 Pro','Apple','Smartphones',49999,79999,'/devices/phone.svg','Good',5,false,'128 GB','Natural Titanium','iphone-15-pro',null),
+('Apple iPhone 15 Pro','Apple','Smartphones',57999,89999,'/devices/phone.svg','Excellent',5,false,'256 GB','Natural Titanium','iphone-15-pro',null),
+('Apple iPhone 15 Pro','Apple','Smartphones',52999,79999,'/devices/phone.svg','Excellent',5,false,'128 GB','Black Titanium','iphone-15-pro',null),
+('Dell Latitude 5420','Dell','Laptops',22499,39999,'/devices/laptop.svg','Good',5,false,'256 GB SSD','Silver','latitude-5420',array['Office work','Study','Web browsing']);

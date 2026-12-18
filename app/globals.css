@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply m-0 bg-white font-sans text-ink; }
+  button { @apply cursor-pointer; }
+  button:disabled { @apply cursor-not-allowed opacity-50; }
+  button:focus-visible, a:focus-visible, input:focus-visible {
+    @apply outline outline-2 outline-offset-[3px] outline-brand;
+  }
+  input, select, textarea {
+    @apply min-w-0 rounded-[7px] border border-zinc-300 p-3;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-[7px] bg-brand px-5 py-3 font-bold text-ink hover:bg-brand-light;
+  }
+  .btn-outline {
+    @apply w-full rounded-md border border-brand p-2.5 font-bold text-brand-dark hover:bg-brand-soft;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { scroll-behavior: auto !important; transition: none !important; }
+}
