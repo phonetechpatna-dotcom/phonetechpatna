@@ -499,7 +499,7 @@ export default function CategoryNav({
     <nav
       ref={navRef}
       aria-label="Shop categories"
-      className="relative z-[30] flex min-w-0 gap-4 border-b border-zinc-200 bg-white px-[4%] sm:gap-[15px]"
+      className="relative z-10 flex min-w-0 gap-4 border-b border-zinc-200 bg-white px-[4%] sm:gap-[15px]"
 
       onBlur={(event) => {
         if (

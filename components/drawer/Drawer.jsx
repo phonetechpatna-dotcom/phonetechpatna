@@ -1,27 +1,132 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-// Slide-in side panel shell (overlay + title + close button + status message)
-export default function Drawer({ title, message, onClose, children }) {
-  return (
-    <div className="fixed inset-0 z-10 flex justify-end bg-black/50" onClick={onClose}>
-      <section
+export default function Drawer({
+  open,
+  isOpen,
+  title,
+  onClose,
+  children,
+}) {
+  const [mounted, setMounted] = useState(false);
+
+  const visible = Boolean(open || isOpen);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Debug drawer visibility
+  useEffect(() => {
+    console.log('Drawer status:', {
+      open,
+      isOpen,
+      visible,
+      title,
+    });
+  }, [open, isOpen, visible, title]);
+
+  useEffect(() => {
+    if (!visible) return;
+
+    const previousOverflow =
+      document.body.style.overflow;
+
+    document.body.style.overflow = 'hidden';
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        onClose?.();
+      }
+    }
+
+    document.addEventListener(
+      'keydown',
+      handleEscape
+    );
+
+    return () => {
+      document.body.style.overflow =
+        previousOverflow;
+
+      document.removeEventListener(
+        'keydown',
+        handleEscape
+      );
+    };
+  }, [visible, onClose]);
+
+  if (!mounted || !visible) {
+    return null;
+  }
+
+  return createPortal(
+    <div className="fixed inset-0 z-[99999] isolate">
+
+      {/* Background Overlay */}
+
+      <div
+        className="absolute inset-0 z-0 bg-black/50"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+
+      {/* Drawer Panel */}
+
+      <aside
         role="dialog"
         aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-        className="relative h-full w-full max-w-[470px] overflow-auto bg-white p-[22px] shadow-[-10px_0_35px_rgba(0,0,0,.13)] sm:p-[30px]"
+        aria-label={title || 'Account'}
+        className="
+          absolute
+          right-0
+          top-0
+          z-10
+          flex
+          h-[100dvh]
+          w-full
+          max-w-[480px]
+          flex-col
+          overflow-hidden
+          bg-white
+          shadow-2xl
+        "
       >
-        <button className="absolute right-5 top-6" aria-label="Close" onClick={onClose}>
-          <X />
-        </button>
-        <h2 className="pr-[35px] text-2xl font-bold">{title}</h2>
-        {children}
-        {message && (
-          <p role="status" className="break-words bg-zinc-100 p-3">
-            {message}
-          </p>
-        )}
-      </section>
-    </div>
+
+        {/* Header */}
+
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 bg-white px-5 py-5 sm:px-7">
+
+          <h2 className="text-xl font-bold text-zinc-900 sm:text-2xl">
+            {title}
+          </h2>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close drawer"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full hover:bg-zinc-100"
+          >
+            <X size={25} />
+          </button>
+
+        </div>
+
+        {/* Drawer Content */}
+
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white px-5 py-6 sm:px-7">
+
+          {children}
+
+        </div>
+
+      </aside>
+
+    </div>,
+
+    document.body
   );
 }

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -37,7 +36,11 @@ import { banners, getRecommendations } from '@/lib/products';
 export default function Home() {
   const [msg, setMsg] = useState('');
 
-  const { products, session: catalogSession, loading: catalogLoading } = useCatalog(setMsg);
+  const {
+    products,
+    session: catalogSession,
+    loading: catalogLoading,
+  } = useCatalog(setMsg);
 
   const [session, setSession] = useState(catalogSession ?? null);
   const [query, setQuery] = useState('');
@@ -54,6 +57,7 @@ export default function Home() {
   const [selectedSellModel, setSelectedSellModel] = useState(null);
   const [productId, setProductId] = useState(null);
   const [busy, setBusy] = useState(false);
+
   const productOrigin = useRef(null);
   const searchOnProductExit = useRef(false);
   const selectedOption = useRef('');
@@ -62,71 +66,173 @@ export default function Home() {
 
   const [cart, setCart] = useLocalStorage('pt-cart', []);
   const [wish, setWish] = useLocalStorage('pt-wish', []);
-  const selectedProduct = products.find((product) => String(product.id) === productId);
-  const recommendations = getRecommendations(products, selectedProduct);
+
+  const selectedProduct = products.find(
+    (product) => String(product.id) === productId
+  );
+
+  const recommendations = getRecommendations(
+    products,
+    selectedProduct
+  );
+
   const variants = selectedProduct?.variant_group
-    ? products.filter((product) => product.variant_group === selectedProduct.variant_group)
+    ? products.filter(
+        (product) =>
+          product.variant_group === selectedProduct.variant_group
+      )
     : [];
-  const companion = Number(selectedProduct?.stock) > 0 && ['Smartphones', 'Laptops', 'Tablets'].includes(selectedProduct.category)
-    ? products.find((product) => product.category === 'Audio' && Number(product.stock) > 0)
-    : null;
+
+  const companion =
+    Number(selectedProduct?.stock) > 0 &&
+    ['Smartphones', 'Laptops', 'Tablets'].includes(
+      selectedProduct.category
+    )
+      ? products.find(
+          (product) =>
+            product.category === 'Audio' &&
+            Number(product.stock) > 0
+        )
+      : null;
+
+  /* ========================================
+     PRODUCT URL AND HISTORY
+  ======================================== */
 
   useEffect(() => {
-    const readProduct = () => new URLSearchParams(window.location.search).get('product');
+    const readProduct = () =>
+      new URLSearchParams(window.location.search).get('product');
+
     const syncProduct = () => {
-      restoredProductView.current = window.history.state?.phoneTechDetailReturn ?? null;
+      restoredProductView.current =
+        window.history.state?.phoneTechDetailReturn ?? null;
+
       setProductId(readProduct());
-      setPanel(window.history.state?.phoneTechCheckoutLogin ? 'checkout-login' : checkoutLoginExit.current || '');
+
+      setPanel(
+        window.history.state?.phoneTechCheckoutLogin
+          ? 'checkout-login'
+          : checkoutLoginExit.current || ''
+      );
+
       checkoutLoginExit.current = null;
+
       setMsg('');
     };
 
     setProductId(readProduct());
-    if (window.history.state?.phoneTechCheckoutLogin) setPanel('checkout-login');
+
+    if (window.history.state?.phoneTechCheckoutLogin) {
+      setPanel('checkout-login');
+    }
+
     window.addEventListener('popstate', syncProduct);
-    return () => window.removeEventListener('popstate', syncProduct);
+
+    return () =>
+      window.removeEventListener('popstate', syncProduct);
   }, []);
 
   useEffect(() => {
-    if (productId === null && !productOrigin.current && !searchOnProductExit.current) return;
+    if (
+      productId === null &&
+      !productOrigin.current &&
+      !searchOnProductExit.current
+    ) {
+      return;
+    }
 
     const frame = requestAnimationFrame(() => {
       if (productId !== null) {
         if (restoredProductView.current) {
           const { scroll, href } = restoredProductView.current;
+
           restoredProductView.current = null;
-          window.scrollTo({ top: scroll, behavior: 'instant' });
-          const link = [...document.querySelectorAll('#product-recommendations a[href]')].find((item) => item.href === href);
-          (link || document.getElementById('product-heading'))?.focus({ preventScroll: true });
+
+          window.scrollTo({
+            top: scroll,
+            behavior: 'instant',
+          });
+
+          const link = [
+            ...document.querySelectorAll(
+              '#product-recommendations a[href]'
+            ),
+          ].find((item) => item.href === href);
+
+          (
+            link || document.getElementById('product-heading')
+          )?.focus({
+            preventScroll: true,
+          });
         } else if (selectedOption.current) {
-          document.getElementById(`product-option-${selectedOption.current}`)?.focus({ preventScroll: true });
+          document
+            .getElementById(
+              `product-option-${selectedOption.current}`
+            )
+            ?.focus({
+              preventScroll: true,
+            });
+
           selectedOption.current = '';
         } else {
-          window.scrollTo({ top: 0, behavior: 'instant' });
-          document.getElementById('product-heading')?.focus({ preventScroll: true });
+          window.scrollTo({
+            top: 0,
+            behavior: 'instant',
+          });
+
+          document
+            .getElementById('product-heading')
+            ?.focus({
+              preventScroll: true,
+            });
         }
       } else if (searchOnProductExit.current) {
         searchOnProductExit.current = false;
         productOrigin.current = null;
-        window.scrollTo({ top: 0, behavior: 'instant' });
-        document.getElementById('storefront-search')?.focus({ preventScroll: true });
+
+        window.scrollTo({
+          top: 0,
+          behavior: 'instant',
+        });
+
+        document
+          .getElementById('storefront-search')
+          ?.focus({
+            preventScroll: true,
+          });
       } else if (productOrigin.current) {
         const { scroll, link } = productOrigin.current;
-        window.scrollTo({ top: scroll, behavior: 'instant' });
-        const target = link.isConnected ? link : document.getElementById('catalog');
-        target?.focus({ preventScroll: true });
+
+        window.scrollTo({
+          top: scroll,
+          behavior: 'instant',
+        });
+
+        const target = link.isConnected
+          ? link
+          : document.getElementById('catalog');
+
+        target?.focus({
+          preventScroll: true,
+        });
       }
     });
 
     return () => cancelAnimationFrame(frame);
   }, [productId]);
 
+  /* ========================================
+     CHECKOUT LOGIN
+  ======================================== */
+
   const leaveCheckoutLogin = useCallback((nextPanel = '') => {
     if (checkoutLoginExit.current !== null) return;
 
     if (window.history.state?.phoneTechCheckoutLogin) {
       checkoutLoginExit.current = nextPanel;
+
       window.history.back();
+
       return;
     }
 
@@ -135,7 +241,9 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (panel === 'checkout-login' && session) leaveCheckoutLogin('checkout');
+    if (panel === 'checkout-login' && session) {
+      leaveCheckoutLogin('checkout');
+    }
   }, [panel, session, leaveCheckoutLogin]);
 
   /* ========================================
@@ -199,18 +307,31 @@ export default function Home() {
     .filter(
       (p) =>
         (cat === 'All' || p.category === cat) &&
-        (!deviceSelection?.brand || p.brand?.trim().toLowerCase() === deviceSelection.brand.toLowerCase()) &&
+        (
+          !deviceSelection?.brand ||
+          p.brand?.trim().toLowerCase() ===
+            deviceSelection.brand.toLowerCase()
+        ) &&
         `${p.name} ${p.brand} ${p.category}`
           .toLowerCase()
           .includes(query.toLowerCase())
     )
     .sort((a, b) => {
-      if (sort === 'low') return a.price - b.price;
-      if (sort === 'high') return b.price - a.price;
+      if (sort === 'low') {
+        return a.price - b.price;
+      }
+
+      if (sort === 'high') {
+        return b.price - a.price;
+      }
 
       const model = deviceSelection?.model;
+
       if (model) {
-        const modelOrder = Number(b.name.trim() === model) - Number(a.name.trim() === model);
+        const modelOrder =
+          Number(b.name.trim() === model) -
+          Number(a.name.trim() === model);
+
         if (modelOrder) return modelOrder;
       }
 
@@ -226,10 +347,15 @@ export default function Home() {
     setPanel(name);
   };
 
-  const openSell = (deviceType = '', device = '', answers = null) => {
+  const openSell = (
+    deviceType = '',
+    device = '',
+    answers = null
+  ) => {
     setDeviceCondition(answers);
     setSellDeviceType(deviceType);
     setSellDevice(device);
+
     open('sell');
   };
 
@@ -247,6 +373,7 @@ export default function Home() {
 
   const scrollToCatalog = () => {
     setCatalogActive(true);
+
     document
       .getElementById('catalog')
       ?.scrollIntoView({
@@ -261,13 +388,16 @@ export default function Home() {
 
   const shopService = (category, selection = null) => {
     selectCategory(category, selection);
+
     setCatalogActive(true);
 
     requestAnimationFrame(() => {
       const catalog = document.getElementById('catalog');
 
       if (catalog) {
-        catalog.focus({ preventScroll: true });
+        catalog.focus({
+          preventScroll: true,
+        });
 
         catalog.scrollIntoView({
           behavior: 'smooth',
@@ -276,12 +406,20 @@ export default function Home() {
     });
   };
 
+  /* ========================================
+     HOME AND STOREFRONT NAVIGATION
+  ======================================== */
+
   const goHome = () => {
     selectCategory('All');
     setQuery('');
     setCatalogActive(false);
     setStorefrontView('home');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth',
+    });
   };
 
   const browseAll = () => {
@@ -297,8 +435,16 @@ export default function Home() {
     setStorefrontView('buy');
 
     requestAnimationFrame(() => {
-      document.getElementById('buy-storefront-heading')?.focus({ preventScroll: true });
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      document
+        .getElementById('buy-storefront-heading')
+        ?.focus({
+          preventScroll: true,
+        });
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'instant',
+      });
     });
   };
 
@@ -307,8 +453,16 @@ export default function Home() {
     setSelectedSellModel(null);
 
     requestAnimationFrame(() => {
-      document.getElementById('sell-storefront-heading')?.focus({ preventScroll: true });
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      document
+        .getElementById('sell-storefront-heading')
+        ?.focus({
+          preventScroll: true,
+        });
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'instant',
+      });
     });
   };
 
@@ -317,49 +471,96 @@ export default function Home() {
   ======================================== */
 
   const addCartItems = (items, buyNow = false) => {
-    if (items.some((product) => Number(product.stock) <= 0)) {
+    if (
+      items.some((product) => Number(product.stock) <= 0)
+    ) {
       setPanel('cart');
       setMsg('This product is currently out of stock.');
+
       return;
     }
 
     const isCombo = items.length > 1;
-    const exceedsStock = (current) => items.some((product) => {
-      const quantity = current.find((item) => item.id === product.id)?.qty ?? 0;
-      return quantity >= Number(product.stock);
-    });
+
+    const exceedsStock = (current) =>
+      items.some((product) => {
+        const quantity =
+          current.find((item) => item.id === product.id)
+            ?.qty ?? 0;
+
+        return quantity >= Number(product.stock);
+      });
 
     if (buyNow && !session) {
       if (!window.history.state?.phoneTechCheckoutLogin) {
-        window.history.pushState({ ...window.history.state, phoneTechCheckoutLogin: true }, '');
+        window.history.pushState(
+          {
+            ...window.history.state,
+            phoneTechCheckoutLogin: true,
+          },
+          ''
+        );
       }
+
       setPanel('checkout-login');
     } else {
       setPanel(buyNow ? 'checkout' : 'cart');
     }
+
     if (isCombo && exceedsStock(cart)) {
-      setMsg('There is not enough stock to add another combo. Update the quantities in your cart and try again.');
+      setMsg(
+        'There is not enough stock to add another combo. Update the quantities in your cart and try again.'
+      );
+
       return;
     }
+
     setMsg('');
 
     setCart((current) => {
-      if (isCombo && exceedsStock(current)) return current;
+      if (isCombo && exceedsStock(current)) {
+        return current;
+      }
 
       return items.reduce((updated, product) => {
-        const existing = updated.find((item) => item.id === product.id);
-        if (!existing) return [...updated, { ...product, qty: 1 }];
-        if (buyNow) return updated;
+        const existing = updated.find(
+          (item) => item.id === product.id
+        );
 
-        return updated.map((item) => item.id === product.id
-          ? { ...item, qty: Math.min(item.qty + 1, product.stock) }
-          : item);
+        if (!existing) {
+          return [
+            ...updated,
+            {
+              ...product,
+              qty: 1,
+            },
+          ];
+        }
+
+        if (buyNow) {
+          return updated;
+        }
+
+        return updated.map((item) =>
+          item.id === product.id
+            ? {
+                ...item,
+                qty: Math.min(
+                  item.qty + 1,
+                  product.stock
+                ),
+              }
+            : item
+        );
       }, current);
     });
   };
 
-  const addToCart = (product, buyNow = false) => addCartItems([product], buyNow);
-  const addComboToCart = (product, accessory) => addCartItems([product, accessory]);
+  const addToCart = (product, buyNow = false) =>
+    addCartItems([product], buyNow);
+
+  const addComboToCart = (product, accessory) =>
+    addCartItems([product, accessory]);
 
   /* ========================================
      WISHLIST
@@ -378,29 +579,66 @@ export default function Home() {
   ======================================== */
 
   const openDetail = (event, product, option = '') => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
     event.preventDefault();
+
     restoredProductView.current = null;
     selectedOption.current = option;
+
     const nextProductId = String(product.id);
     const href = event.currentTarget.href;
 
     if (productId === null) {
-      productOrigin.current = { scroll: window.scrollY, link: event.currentTarget };
+      productOrigin.current = {
+        scroll: window.scrollY,
+        link: event.currentTarget,
+      };
     }
 
     if (productId !== nextProductId) {
       if (option) {
-        window.history.replaceState({ ...window.history.state, phoneTechDetailReturn: null }, '', href);
+        window.history.replaceState(
+          {
+            ...window.history.state,
+            phoneTechDetailReturn: null,
+          },
+          '',
+          href
+        );
       } else {
         const fromProduct = productId !== null;
+
         if (fromProduct) {
-          window.history.replaceState({
-            ...window.history.state,
-            phoneTechDetailReturn: { scroll: window.scrollY, href },
-          }, '');
+          window.history.replaceState(
+            {
+              ...window.history.state,
+              phoneTechDetailReturn: {
+                scroll: window.scrollY,
+                href,
+              },
+            },
+            ''
+          );
         }
-        window.history.pushState({ phoneTechProduct: true, phoneTechProductParent: fromProduct }, '', href);
+
+        window.history.pushState(
+          {
+            phoneTechProduct: true,
+            phoneTechProductParent: fromProduct,
+          },
+          '',
+          href
+        );
       }
     }
 
@@ -412,25 +650,39 @@ export default function Home() {
   const exitProduct = (search = false) => {
     if (search) {
       searchOnProductExit.current = true;
+
       selectCategory('All');
+
       setStorefrontView('buy');
       setCatalogActive(true);
     }
 
-    const { phoneTechProduct, phoneTechProductParent } = window.history.state ?? {};
-    if (phoneTechProduct && !(search && phoneTechProductParent)) {
+    const {
+      phoneTechProduct,
+      phoneTechProductParent,
+    } = window.history.state ?? {};
+
+    if (
+      phoneTechProduct &&
+      !(search && phoneTechProductParent)
+    ) {
       window.history.back();
+
       return;
     }
 
     window.history.replaceState(null, '', '/');
+
     setProductId(null);
-    if (!search) openStorefront();
+
+    if (!search) {
+      openStorefront();
+    }
   };
 
   /* ========================================
      LOGIN USING MOBILE NUMBER
-     
+
      OTP sending and verification are handled
      inside AccountPanel.jsx.
   ======================================== */
@@ -458,7 +710,11 @@ export default function Home() {
 
     if (!session) {
       setPanel('account');
-      setMsg('Please sign in using your mobile number.');
+
+      setMsg(
+        'Please sign in using your mobile number.'
+      );
+
       return;
     }
 
@@ -512,6 +768,7 @@ export default function Home() {
             id: p.id,
             qty: p.qty,
           })),
+
           customer_name: customerName,
           customer_phone: customerPhone,
           shipping_address: shippingAddress,
@@ -552,13 +809,17 @@ export default function Home() {
     const form = e.currentTarget;
     const f = new FormData(form);
 
-    const name = String(f.get('name') || '').trim();
+    const name = String(
+      f.get('name') || ''
+    ).trim();
 
     const phone = String(
       f.get('phone') || session?.user?.phone || ''
     ).trim();
 
-    const device = String(f.get('device') || '').trim();
+    const device = String(
+      f.get('device') || ''
+    ).trim();
 
     const condition = String(
       f.get('condition') || ''
@@ -566,6 +827,7 @@ export default function Home() {
 
     if (!name || !phone || !device || !condition) {
       setMsg('Please fill in all required fields.');
+
       return;
     }
 
@@ -579,14 +841,20 @@ export default function Home() {
           phone,
           device,
           condition,
-          ...(deviceCondition && { condition_answers: deviceCondition }),
+
+          ...(deviceCondition && {
+            condition_answers: deviceCondition,
+          }),
         });
 
       if (error) throw error;
 
-      setMsg('Your sell request has been received.');
+      setMsg(
+        'Your sell request has been received.'
+      );
 
       form.reset();
+
       setDeviceCondition(null);
       setSellDevice('');
       setSellDeviceType('');
@@ -617,18 +885,31 @@ export default function Home() {
 
   const drawerTitle = {
     cart: 'Your cart',
+
     checkout: 'Checkout',
+
     wishlist: 'Your wishlist',
+
     account: session
       ? 'Your account'
       : 'Login / Sign Up',
-    sell: sellDeviceType ? `Sell your device · ${sellDeviceType}` : 'Sell your device',
+
+    sell: sellDeviceType
+      ? `Sell your device · ${sellDeviceType}`
+      : 'Sell your device',
+
     repair: 'Repair',
   }[panel];
 
   const showHome = !query && cat === 'All';
+
   const isSelling = storefrontView === 'sell';
-  const activeSection = isSelling ? 'Sell' : catalogActive || !showHome ? 'Buy' : 'Home';
+
+  const activeSection = isSelling
+    ? 'Sell'
+    : catalogActive || !showHome
+    ? 'Buy'
+    : 'Home';
 
   /* ========================================
      MAIN WEBSITE
@@ -636,6 +917,8 @@ export default function Home() {
 
   return (
     <>
+      {/* Product Details Page */}
+
       {productId !== null && (
         <ProductDetail
           key={productId}
@@ -645,172 +928,254 @@ export default function Home() {
           recommendations={recommendations}
           cardProps={cardProps}
           loading={catalogLoading}
-          wished={selectedProduct && wish.includes(selectedProduct.id)}
-          cartCount={cart.reduce((total, product) => total + product.qty, 0)}
+          wished={
+            selectedProduct &&
+            wish.includes(selectedProduct.id)
+          }
+          cartCount={cart.reduce(
+            (total, product) => total + product.qty,
+            0
+          )}
           onBack={() => exitProduct()}
           onSearch={() => exitProduct(true)}
           onOpen={open}
           onToggleWish={toggleWish}
           onAdd={addToCart}
-          onBuy={(product) => addToCart(product, true)}
+          onBuy={(product) =>
+            addToCart(product, true)
+          }
           onAddCombo={addComboToCart}
           onSelectOption={openDetail}
         />
       )}
 
+      {/* Main Website Content */}
+
       <div hidden={productId !== null}>
-      <TopLine
-        active={panel === 'sell' ? 'Sell' : activeSection}
-        onHome={goHome}
-        onBuy={openStorefront}
-        onSell={openSellStorefront}
-      />
 
-      <Header
-        query={query}
-        hideSearch={isSelling}
-        onQuery={(value) => {
-          setDeviceSelection(null);
-          setQuery(value);
-        }}
-        wishCount={wish.length}
-        cartCount={cart.reduce(
-          (s, p) => s + p.qty,
-          0
-        )}
-        loggedIn={!!session}
-        onOpen={(name) => name === 'sell' ? openSell() : open(name)}
-      />
+        {/* Top Navigation */}
 
-      {!isSelling && (
-        <CategoryNav
-          active={cat}
-          products={products}
-          onSelect={selectCategory}
-          onSell={(deviceType, device) => openSell(deviceType, device)}
-          onBrowse={browseAll}
-          onBrowseDevices={(category, selection) => {
-            setQuery('');
-            setSort('featured');
-            shopService(category, selection);
-          }}
+        <TopLine
+          active={
+            panel === 'sell'
+              ? 'Sell'
+              : activeSection
+          }
+          onHome={goHome}
+          onBuy={openStorefront}
+          onSell={openSellStorefront}
         />
-      )}
 
-      <main className="mx-auto max-w-page px-[3%] pb-[30px] pt-3 sm:pb-[55px] sm:pt-[22px]">
-        {isSelling && (
-          <SellStorefront
-            products={products}
-            selectedModel={selectedSellModel}
-            onSelectModel={setSelectedSellModel}
-            onQuote={(device, answers) => openSell('Phone', device, answers)}
-          />
-        )}
+        {/* Header */}
 
-        {showHome && storefrontView === 'buy' && (
-          <BuyStorefront products={products} onShop={shopService} onBrowse={browseAll} {...cardProps} />
-        )}
+        <Header
+          query={query}
+          hideSearch={isSelling}
+          onQuery={(value) => {
+            setDeviceSelection(null);
+            setQuery(value);
+          }}
+          wishCount={wish.length}
+          cartCount={cart.reduce(
+            (s, p) => s + p.qty,
+            0
+          )}
+          loggedIn={!!session}
+          onOpen={(name) =>
+            name === 'sell'
+              ? openSell()
+              : open(name)
+          }
+        />
 
-        {showHome && storefrontView === 'home' && (
-          <>
-            <Hero
-              slide={slide}
-              onSlide={setSlide}
-              onShop={scrollToCatalog}
-            />
-
-            <Services
-              onSell={() => openSell()}
-              onShop={shopService}
-            />
-
-            <Benefits />
-
-            <SectionHead
-              title="Deals of the day"
-              onViewAll={scrollToCatalog}
-            />
-
-            <ProductRow
-              products={products.filter(
-                (p) => p.featured
-              )}
-              {...cardProps}
-            />
-
-            <SectionHead title="Shop by category" />
-
-            <CategoryGrid onSelect={selectCategory} />
-
-            <SectionHead title="Shop by brand" />
-
-            <Brands onSelect={setQuery} />
-
-            <SectionHead title="Why choose Phone Tech" />
-
-            <WhyUs />
-
-            <SellPromo
-              onSell={() => openSell()}
-            />
-          </>
-        )}
+        {/* Category Navigation */}
 
         {!isSelling && (
-          <Catalog
-            title={
-              query
-                ? 'Search results'
-                : deviceSelection?.brand
-                ? `${deviceSelection.brand} ${cat === 'Smartphones' ? 'phones' : cat.toLowerCase()}`
-                : cat === 'All'
-                ? 'Top selling devices'
-                : cat
+          <CategoryNav
+            active={cat}
+            products={products}
+            onSelect={selectCategory}
+            onSell={(deviceType, device) =>
+              openSell(deviceType, device)
             }
-            products={filtered}
-            sort={sort}
-            onSort={setSort}
-            {...cardProps}
+            onBrowse={browseAll}
+            onBrowseDevices={(category, selection) => {
+              setQuery('');
+              setSort('featured');
+
+              shopService(category, selection);
+            }}
           />
         )}
-      </main>
 
-      <Footer
-        onShop={goHome}
-        onSell={() => openSell()}
-        onAccount={() => open('account')}
-        onCart={() => open('cart')}
-      />
+        {/* Main Content */}
 
-      <MobileNav
-        active={activeSection}
-        onHome={goHome}
-        onBuy={openStorefront}
-        onSell={openSellStorefront}
-        onRepair={() => open('repair')}
-        onProfile={() => open('account')}
-      />
+        <main className="mx-auto max-w-page px-[3%] pb-[30px] pt-3 sm:pb-[55px] sm:pt-[22px]">
+
+          {/* Sell Gadgets Storefront */}
+
+          {isSelling && (
+            <SellStorefront
+              products={products}
+              selectedModel={selectedSellModel}
+              onSelectModel={setSelectedSellModel}
+              onQuote={(device, answers) =>
+                openSell('Phone', device, answers)
+              }
+            />
+          )}
+
+          {/* Buy Gadgets Storefront */}
+
+          {showHome && storefrontView === 'buy' && (
+            <BuyStorefront
+              products={products}
+              onShop={shopService}
+              onBrowse={browseAll}
+              {...cardProps}
+            />
+          )}
+
+          {/* Homepage Sections */}
+
+          {showHome && storefrontView === 'home' && (
+            <>
+              <Hero
+                slide={slide}
+                onSlide={setSlide}
+                onShop={scrollToCatalog}
+              />
+
+              <Services
+                onSell={() => openSell()}
+                onShop={shopService}
+              />
+
+              <Benefits />
+
+              <SectionHead
+                title="Deals of the day"
+                onViewAll={scrollToCatalog}
+              />
+
+              <ProductRow
+                products={products.filter(
+                  (p) => p.featured
+                )}
+                {...cardProps}
+              />
+
+              <SectionHead
+                title="Shop by category"
+              />
+
+              <CategoryGrid
+                onSelect={selectCategory}
+              />
+
+              <SectionHead
+                title="Shop by brand"
+              />
+
+              <Brands
+                onSelect={setQuery}
+              />
+
+              <SectionHead
+                title="Why choose Phone Tech"
+              />
+
+              <WhyUs />
+
+              <SellPromo
+                onSell={() => openSell()}
+              />
+            </>
+          )}
+
+          {/* Product Catalog */}
+
+          {!isSelling && (
+            <Catalog
+              title={
+                query
+                  ? 'Search results'
+                  : deviceSelection?.brand
+                  ? `${deviceSelection.brand} ${
+                      cat === 'Smartphones'
+                        ? 'phones'
+                        : cat.toLowerCase()
+                    }`
+                  : cat === 'All'
+                  ? 'Top selling devices'
+                  : cat
+              }
+              products={filtered}
+              sort={sort}
+              onSort={setSort}
+              {...cardProps}
+            />
+          )}
+
+        </main>
+
+        {/* Website Footer */}
+
+        <Footer
+          onShop={goHome}
+          onSell={() => openSell()}
+          onAccount={() => open('account')}
+          onCart={() => open('cart')}
+        />
+
+        {/* Mobile Bottom Navigation */}
+
+        <MobileNav
+          active={activeSection}
+          onHome={goHome}
+          onBuy={openStorefront}
+          onSell={openSellStorefront}
+          onRepair={() => open('repair')}
+          onProfile={() => open('account')}
+        />
+
       </div>
 
       {/* ========================================
-          WEBSITE DRAWERS
+          CHECKOUT LOGIN POPUP
       ======================================== */}
 
       {panel === 'checkout-login' && (
-        <CheckoutLogin busy={busy} onClose={() => leaveCheckoutLogin()} />
+        <CheckoutLogin
+          busy={busy}
+          onClose={() => leaveCheckoutLogin()}
+        />
       )}
+
+      {/* ========================================
+          WEBSITE DRAWERS
+
+          IMPORTANT FIX:
+          open={Boolean(panel)}
+      ======================================== */}
 
       {panel && panel !== 'checkout-login' && (
         <Drawer
+          open={Boolean(panel)}
           title={drawerTitle}
           message={msg}
           onClose={closeDrawer}
         >
+
+          {/* Repair Panel */}
+
           {panel === 'repair' && (
-            <p className="mt-5 text-sm text-zinc-600">Online repair booking is unavailable.</p>
+            <p className="mt-5 text-sm text-zinc-600">
+              Online repair booking is unavailable.
+            </p>
           )}
 
-          {/* Wishlist */}
+          {/* Wishlist Panel */}
 
           {panel === 'wishlist' && (
             <WishlistPanel
@@ -819,9 +1184,10 @@ export default function Home() {
             />
           )}
 
-          {/* Shopping Cart */}
+          {/* Shopping Cart and Checkout */}
 
-          {(panel === 'cart' || panel === 'checkout') && (
+          {(panel === 'cart' ||
+            panel === 'checkout') && (
             <CartPanel
               cart={cart}
               setCart={setCart}
@@ -832,7 +1198,9 @@ export default function Home() {
             />
           )}
 
-          {/* Mobile Number Login / Signup */}
+          {/* ========================================
+              MOBILE NUMBER LOGIN / SIGNUP
+          ======================================== */}
 
           {panel === 'account' && (
             supabase ? (
@@ -842,13 +1210,16 @@ export default function Home() {
                 onGoCart={() => open('cart')}
               />
             ) : (
-              <p role="alert" className="text-red-600">
+              <p
+                role="alert"
+                className="text-red-600"
+              >
                 Connect Supabase to enable mobile login.
               </p>
             )
           )}
 
-          {/* Sell Device */}
+          {/* Sell Device Panel */}
 
           {panel === 'sell' && (
             <SellPanel
@@ -858,6 +1229,7 @@ export default function Home() {
               assessed={Boolean(deviceCondition)}
             />
           )}
+
         </Drawer>
       )}
     </>
