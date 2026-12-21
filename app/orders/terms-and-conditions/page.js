@@ -2,11 +2,13 @@
 import Link from 'next/link';
 import { ArrowLeft, FileText } from 'lucide-react';
 
-export const metadata = {
-  title: 'Terms & Conditions | Phone Tech',
-  description:
-    'Read the terms and conditions for buying and selling devices on Phone Tech.',
-};
+import { publicMetadata } from '@/lib/seo';
+
+export const metadata = publicMetadata(
+  '/orders/terms-and-conditions',
+  'Terms & Conditions | Phone Tech',
+  'Read the terms and conditions for buying and selling devices on Phone Tech.',
+);
 
 const sections = [
   {

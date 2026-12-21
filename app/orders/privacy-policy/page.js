@@ -2,11 +2,13 @@
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 
-export const metadata = {
-  title: 'Privacy Policy | Phone Tech',
-  description:
-    'Learn how Phone Tech collects, uses and protects your personal information.',
-};
+import { publicMetadata } from '@/lib/seo';
+
+export const metadata = publicMetadata(
+  '/orders/privacy-policy',
+  'Privacy Policy | Phone Tech',
+  'Learn how Phone Tech collects, uses and protects your personal information.',
+);
 
 const sections = [
   {

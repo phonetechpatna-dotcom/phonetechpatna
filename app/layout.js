@@ -1,15 +1,25 @@
 import './globals.css';
-import StoreSettings from '@/components/StoreSettings';
+
+import { publicMetadata, store } from '@/lib/seo';
 
 export const metadata = {
-  title: 'Phone Tech | Best Price, Best Service, Trusted Shop',
-  description: 'Phone Tech – refurbished phones, laptops and accessories in Patna with 1 year warranty.',
+  // Absolute URLs preserve product query strings without a Next.js metadataBase.
+  ...publicMetadata('/', 'Refurbished Phones & Laptops in Patna | Phone Tech',
+    'Buy and sell refurbished phones, laptops and accessories at Phone Tech in Patna, Bihar. Explore prices, device conditions and warranty options.'),
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body><StoreSettings>{children}</StoreSettings></body>
+      <head>
+        {process.env.NEXT_PUBLIC_SUPABASE_URL && (
+          <link rel="preconnect" href={process.env.NEXT_PUBLIC_SUPABASE_URL} crossOrigin="anonymous" />
+        )}
+      </head>
+      <body>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(store) }} />
+        {children}
+      </body>
     </html>
   );
 }

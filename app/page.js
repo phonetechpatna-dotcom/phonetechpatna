@@ -1,5 +1,7 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+import StoreSettings from '@/components/StoreSettings';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import TopLine from '@/components/TopLine';
@@ -17,23 +19,28 @@ import SellPromo from '@/components/SellPromo';
 import Catalog from '@/components/Catalog';
 import Footer from '@/components/Footer';
 import MobileNav from '@/components/MobileNav';
-import BuyStorefront from '@/components/BuyStorefront';
-import CheckoutLogin from '@/components/CheckoutLogin';
-import ProductDetail from '@/components/ProductDetail';
-import SellStorefront from '@/components/SellStorefront';
 
 import Drawer from '@/components/drawer/Drawer';
-import WishlistPanel from '@/components/drawer/WishlistPanel';
-import CartPanel from '@/components/drawer/CartPanel';
-import AccountPanel from '@/components/drawer/AccountPanel';
-import SellPanel from '@/components/drawer/SellPanel';
 
 import useLocalStorage from '@/hooks/useLocalStorage';
 import useCatalog from '@/hooks/useCatalog';
 import { supabase } from '@/lib/supabase';
 import { banners, getRecommendations } from '@/lib/products';
 
+const BuyStorefront = dynamic(() => import('@/components/BuyStorefront'));
+const CheckoutLogin = dynamic(() => import('@/components/CheckoutLogin'));
+const ProductDetail = dynamic(() => import('@/components/ProductDetail'));
+const SellStorefront = dynamic(() => import('@/components/SellStorefront'));
+const WishlistPanel = dynamic(() => import('@/components/drawer/WishlistPanel'));
+const CartPanel = dynamic(() => import('@/components/drawer/CartPanel'));
+const AccountPanel = dynamic(() => import('@/components/drawer/AccountPanel'));
+const SellPanel = dynamic(() => import('@/components/drawer/SellPanel'));
+
 export default function Home() {
+  return <StoreSettings><Storefront /></StoreSettings>;
+}
+
+function Storefront() {
   const [msg, setMsg] = useState('');
 
   const {
