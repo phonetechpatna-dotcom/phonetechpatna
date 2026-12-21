@@ -1,6 +1,6 @@
 import './globals.css';
 
-import { publicMetadata, store } from '@/lib/seo';
+import { publicMetadata, siteGraph } from '@/lib/seo';
 
 export const metadata = {
   // Absolute URLs preserve product query strings without a Next.js metadataBase.
@@ -17,7 +17,7 @@ export default function RootLayout({ children }) {
         )}
       </head>
       <body>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(store) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteGraph) }} />
         {children}
       </body>
     </html>

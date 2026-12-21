@@ -10,37 +10,51 @@ async function findProduct(searchParams) {
 }
 
 function photo(p) {
-  return /^(https?:\/\/|\/[^/])/i.test(p.image) ? p.image : '/logo.jpg';
+  if (/^(https?:\/\/|\/[^/])/i.test(p.image) && URL.canParse(p.image, store.url)) return p.image;
+  return '/logo.jpg';
 }
+
+function productName(p) {
+  return [p.name, p.storage, p.color].filter(Boolean).join(' ');
+}
+
+const conditions = new Map([
+  ['new', 'NewCondition'],
+  ['used', 'UsedCondition'],
+  ['refurbished', 'RefurbishedCondition'],
+]);
 
 export async function generateMetadata({ searchParams }) {
   const p = await findProduct(searchParams);
   if (!p) return { title: 'Phone Tech', alternates: null, openGraph: null, twitter: null, robots: { index: false } };
-  const name = [p.name, p.storage, p.color].filter(Boolean).join(' ');
+  const name = productName(p);
   return publicMetadata(productPath(p.id), name + ' | Phone Tech Patna',
     'Shop ' + name + ' at Phone Tech in Patna. Check price, condition and availability.', photo(p));
 }
 
 export default async function ProductView({ searchParams }) {
   const p = await findProduct(searchParams);
+  const condition = conditions.get(p?.condition?.trim().toLowerCase());
   const schema = p && {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: p.name,
+    '@id': absolute(productPath(p.id) + '#product'),
+    name: productName(p),
     sku: String(p.id),
     url: absolute(productPath(p.id)),
-    image: absolute(photo(p)),
+    image: photo(p) === '/logo.jpg' ? undefined : absolute(photo(p)),
     brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
     category: p.category,
     color: p.color,
-    offers: {
+    offers: p.price != null && Number.isFinite(Number(p.price)) && Number(p.price) >= 0 ? {
       '@type': 'Offer',
       url: absolute(productPath(p.id)),
       price: p.price,
       priceCurrency: 'INR',
       availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      seller: store,
-    },
+      itemCondition: condition ? 'https://schema.org/' + condition : undefined,
+      seller: { '@id': store['@id'] },
+    } : undefined,
   };
   return (
     <>
