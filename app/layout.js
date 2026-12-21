@@ -1,11 +1,11 @@
 import './globals.css';
 
-import { publicMetadata, siteGraph } from '@/lib/seo';
+import { publicMetadata, siteGraph, siteName } from '@/lib/seo';
 
 export const metadata = {
   // Absolute URLs preserve product query strings without a Next.js metadataBase.
-  ...publicMetadata('/', 'Refurbished Phones & Laptops in Patna | Phone Tech',
-    'Buy and sell refurbished phones, laptops and accessories at Phone Tech in Patna, Bihar. Explore prices, device conditions and warranty options.'),
+  ...publicMetadata('/', siteName + ' | Refurbished Phones & Laptops',
+    'Shop refurbished phones, laptops and accessories at Phone Tech Patna in Bihar. Compare prices, check device condition and explore warranty options.'),
 };
 
 export default function RootLayout({ children }) {
