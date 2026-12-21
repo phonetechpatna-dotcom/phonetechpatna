@@ -56,7 +56,7 @@ export default function ReviewMedia({ photos, demo, inline = false }) {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <img src={photos[visibleIndex]} alt={`${photoLabel} ${visibleIndex + 1} of ${photos.length}`} className="max-h-[65vh] w-full rounded-xl bg-zinc-100 object-contain" />
+        <img loading="lazy" decoding="async" src={photos[visibleIndex]} alt={`${photoLabel} ${visibleIndex + 1} of ${photos.length}`} className="max-h-[65vh] w-full rounded-xl bg-zinc-100 object-contain" />
         {photos.length > 1 && (
           <div className="mt-3 flex items-center justify-between gap-3">
             <button type="button" aria-label="Previous photo" onClick={() => movePhoto(-1)} className="grid size-10 place-items-center rounded-full hover:bg-zinc-100"><ChevronLeft size={20} aria-hidden="true" /></button>

@@ -109,7 +109,7 @@ export default function ProductDetail({
                   </div>
                 ) : (
                   <div className="flex min-h-0 flex-1 items-center justify-center px-12 py-5 sm:px-16 sm:py-8">
-                    <img src={images[photo] || images[0]} alt={product.name} className="size-full object-contain" />
+                    <img fetchPriority="high" src={images[photo] || images[0]} alt={product.name} className="size-full object-contain" />
                   </div>
                 )}
               </div>

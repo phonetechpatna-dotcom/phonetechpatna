@@ -27,6 +27,7 @@ export default function Hero({ slide, onSlide, onShop }) {
         </div>
 
         <img
+          fetchPriority="high"
           src={'/devices/' + b.image + '.svg'}
           alt="Illustrative electronics"
           className="absolute -right-[9%] -z-10 w-[55%] object-contain opacity-65 drop-shadow-[0_25px_18px_rgba(0,0,0,.53)] sm:static sm:z-auto sm:max-h-[320px] sm:w-[43%] sm:opacity-100"

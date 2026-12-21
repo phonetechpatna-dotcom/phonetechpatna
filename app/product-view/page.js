@@ -1,12 +1,12 @@
+import { preload } from 'react-dom';
 import Home from '../page';
 import { absolute, productPath, publicMetadata, store } from '@/lib/seo';
-import { getPublicProducts } from '@/lib/seo-products';
+import { getPublicProduct } from '@/lib/seo-products';
 
 async function findProduct(searchParams) {
   const { product } = await searchParams;
   if (typeof product !== 'string' || !product) return null;
-  const products = await getPublicProducts();
-  return products?.find(p => String(p.id) === product);
+  return getPublicProduct(product);
 }
 
 function photo(p) {
@@ -34,6 +34,8 @@ export async function generateMetadata({ searchParams }) {
 
 export default async function ProductView({ searchParams }) {
   const p = await findProduct(searchParams);
+  const image = p && photo(p);
+  if (image && image !== '/logo.jpg') preload(image, { as: 'image', fetchPriority: 'high' });
   const condition = conditions.get(p?.condition?.trim().toLowerCase());
   const schema = p && {
     '@context': 'https://schema.org',
@@ -41,8 +43,11 @@ export default async function ProductView({ searchParams }) {
     '@id': absolute(productPath(p.id) + '#product'),
     name: productName(p),
     sku: String(p.id),
+    additionalProperty: p.storage ? {
+      '@type': 'PropertyValue', name: 'Storage', value: p.storage,
+    } : undefined,
     url: absolute(productPath(p.id)),
-    image: photo(p) === '/logo.jpg' ? undefined : absolute(photo(p)),
+    image: image === '/logo.jpg' ? undefined : absolute(image),
     brand: p.brand ? { '@type': 'Brand', name: p.brand } : undefined,
     category: p.category,
     color: p.color,
