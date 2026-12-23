@@ -4,7 +4,6 @@ import { useStoreSettings } from './StoreSettings';
 
 const categoryNames = {
   Smartphones: 'phones',
-  Laptops: 'laptops',
   Tablets: 'tablets',
   Audio: 'audio devices',
   Accessories: 'accessories',
@@ -17,7 +16,9 @@ function FaqItem({ question, answer, summaryRef }) {
         ref={summaryRef}
         className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-4 text-sm font-bold leading-relaxed focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand sm:text-base [&::-webkit-details-marker]:hidden"
       >
-        <span className="min-w-0 break-words">{question}</span>
+        <span className="min-w-0 break-words">
+          {question}
+        </span>
 
         <ChevronDown
           size={20}
@@ -65,7 +66,10 @@ export default function ProductFaq({ product }) {
   ];
 
   const additionalQuestions = [
-    ['Does Phone Tech offer a warranty?', warranty],
+    [
+      'Does Phone Tech offer a warranty?',
+      warranty,
+    ],
     [
       'How can I check delivery?',
       'Enter your six-digit PIN code in Check delivery above. If coverage needs confirmation, use the contact link shown there.',
@@ -121,17 +125,24 @@ export default function ProductFaq({ product }) {
           />
         ))}
 
-        <div id="additional-product-faqs" hidden={!showMore}>
-          {additionalQuestions.map(([question, answer], index) => (
-            <FaqItem
-              key={question}
-              question={question}
-              answer={answer}
-              summaryRef={
-                index === 0 ? firstAdditionalQuestion : undefined
-              }
-            />
-          ))}
+        <div
+          id="additional-product-faqs"
+          hidden={!showMore}
+        >
+          {additionalQuestions.map(
+            ([question, answer], index) => (
+              <FaqItem
+                key={question}
+                question={question}
+                answer={answer}
+                summaryRef={
+                  index === 0
+                    ? firstAdditionalQuestion
+                    : undefined
+                }
+              />
+            )
+          )}
         </div>
 
         {!showMore && (

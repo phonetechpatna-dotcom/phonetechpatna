@@ -1,6 +1,11 @@
 import { categories, categoryIcons } from '@/lib/products';
 
-const removedCategories = ['Gaming', 'Cameras', 'Audio'];
+const removedCategories = [
+  'Gaming',
+  'Cameras',
+  'Audio',
+  'Laptops',
+];
 
 export default function CategoryGrid({ onSelect }) {
   const filteredCategories = categories

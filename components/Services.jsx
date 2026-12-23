@@ -3,7 +3,6 @@ import { Banknote } from 'lucide-react';
 const services = [
   { label: 'Sell Phone', image: 'phone' },
   { label: 'Buy Phones', image: 'phone', category: 'Smartphones' },
-  { label: 'Buy Laptops', image: 'laptop', category: 'Laptops' },
   { label: 'Buy Accessories', image: 'accessories', category: 'Accessories' },
   { label: 'Buy Smartwatches', image: 'watch', category: 'Smartwatches' },
   { label: 'Buy Tablets', image: 'tablet', category: 'Tablets' },
@@ -22,7 +21,7 @@ export default function Services({ onSell, onShop }) {
         Our Services
       </h2>
 
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+      <ul className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-5">
         {services.map(({ label, image, category }) => (
           <li key={label}>
             <button

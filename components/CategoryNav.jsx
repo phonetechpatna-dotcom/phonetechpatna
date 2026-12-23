@@ -16,14 +16,14 @@ import { categories, navCategories } from '@/lib/products';
 function isAllowedCategory(category) {
   const name = String(category).toLowerCase();
 
-  return !/gam(e|es|ing)|console|camera|dslr|smart[\s-]*watch/.test(name);
+  return !/gam(e|es|ing)|console|camera|dslr|smart[\s-]*watch|laptops?/.test(name);
 }
 
 // Sell categories
 
 const sellOptions = [
   ['Phone', 'Smartphones'],
-  ['Laptop', 'Laptops'],
+
   ['Tablet', 'Tablets'],
 ];
 
@@ -31,7 +31,7 @@ const sellOptions = [
 
 const gadgetOptions = [
   'Phone',
-  'Laptop',
+
   'TV',
   'Smart Speaker',
   'Tablet',
@@ -46,10 +46,6 @@ const buyGadgetOptions = [
   {
     label: 'Refurbished Phones',
     category: 'Smartphones',
-  },
-  {
-    label: 'Refurbished Laptops',
-    category: 'Laptops',
   },
   {
     label: 'Refurbished Tablets',
@@ -73,10 +69,6 @@ const browseOptions = {
     plural: 'Phones',
   },
 
-  Laptops: {
-    label: 'Laptop',
-    plural: 'Laptops',
-  },
 
   Tablets: {
     label: 'Tablet',
