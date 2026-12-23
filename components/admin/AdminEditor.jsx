@@ -102,6 +102,7 @@ function ProductEditor({ row, save, busy }) {
             <Field label="Condition" name="condition" value={row.condition} required maxLength={80} />
             <Field label="SKU" name="sku" value={row.sku} maxLength={80} />
             <Field label="Variant group" name="variant_group" value={row.variant_group} maxLength={100} />
+            <Field label="RAM" name="ram" value={row.ram} maxLength={80} placeholder="e.g. 8 GB" />
             <Field label="Storage" name="storage" value={row.storage} maxLength={80} />
             <Field label="Color" name="color" value={row.color} maxLength={80} />
             <Field label="Price (₹)" name="price" type="number" min={0} value={row.price} required />
