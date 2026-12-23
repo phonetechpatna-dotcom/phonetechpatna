@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
@@ -12,12 +11,19 @@ import {
 
 import { categories, navCategories } from '@/lib/products';
 
-// Existing sell categories
+// Excluded categories
+
+function isAllowedCategory(category) {
+  const name = String(category).toLowerCase();
+
+  return !/gam(e|es|ing)|console|camera|dslr|smart[\s-]*watch/.test(name);
+}
+
+// Sell categories
 
 const sellOptions = [
   ['Phone', 'Smartphones'],
   ['Laptop', 'Laptops'],
-  ['Smartwatch', 'Smartwatches'],
   ['Tablet', 'Tablets'],
 ];
 
@@ -29,10 +35,7 @@ const gadgetOptions = [
   'TV',
   'Smart Speaker',
   'Tablet',
-  'Gaming Consoles',
   'iMac',
-  'Smartwatch',
-  'DSLR Camera',
   'Earbuds',
   'AC',
 ];
@@ -49,20 +52,8 @@ const buyGadgetOptions = [
     category: 'Laptops',
   },
   {
-    label: 'Refurbished Smart Watches',
-    category: 'Smartwatches',
-  },
-  {
     label: 'Refurbished Tablets',
     category: 'Tablets',
-  },
-  {
-    label: 'Refurbished Gaming Consoles',
-    category: 'Gaming Consoles',
-  },
-  {
-    label: 'Refurbished Cameras',
-    category: 'Cameras',
   },
   {
     label: 'Speakers',
@@ -74,32 +65,41 @@ const buyGadgetOptions = [
   },
 ];
 
-// Existing device browsing options
+// Device browsing options
 
 const browseOptions = {
   Smartphones: {
     label: 'Phone',
     plural: 'Phones',
   },
+
   Laptops: {
     label: 'Laptop',
     plural: 'Laptops',
   },
-  Smartwatches: {
-    label: 'Smartwatch',
-    plural: 'Smartwatches',
-  },
+
   Tablets: {
     label: 'Tablet',
     plural: 'Tablets',
   },
 };
 
+// Filter More categories
+
 const moreCategories = categories.filter(
   (category) =>
+    isAllowedCategory(category) &&
     !sellOptions.some(
       ([, name]) => name === category
     )
+);
+
+// Filter horizontal navigation
+
+const filteredNavCategories = navCategories.filter(
+  (category) =>
+    category !== 'All' &&
+    isAllowedCategory(category)
 );
 
 // Common styling
@@ -158,7 +158,6 @@ function DeviceOptions({
       aria-labelledby="device-options-heading"
       className="min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:border-l sm:border-zinc-200 sm:p-4"
     >
-
       <button
         type="button"
         onClick={onBack}
@@ -196,7 +195,6 @@ function DeviceOptions({
           <ul>
             {[...brands.values()].map((brand) => (
               <li key={brand}>
-
                 <button
                   type="button"
                   className={row}
@@ -204,7 +202,6 @@ function DeviceOptions({
                 >
                   {brand}
                 </button>
-
               </li>
             ))}
           </ul>
@@ -223,7 +220,6 @@ function DeviceOptions({
                 <li
                   key={JSON.stringify([brand, name])}
                 >
-
                   <button
                     type="button"
                     className={row}
@@ -240,9 +236,7 @@ function DeviceOptions({
                       size={17}
                       className="shrink-0"
                     />
-
                   </button>
-
                 </li>
               )
             )}
@@ -259,7 +253,6 @@ function DeviceOptions({
 
         <ChevronRight size={17} />
       </button>
-
     </section>
   );
 }
@@ -292,7 +285,6 @@ function GadgetsMenu({
       aria-labelledby={`${type}-heading`}
       className="min-w-0 flex-1 overflow-y-auto overscroll-contain bg-white p-3 sm:border-l sm:border-zinc-200 sm:p-4"
     >
-
       {/* Mobile Back Button */}
 
       <button
@@ -319,13 +311,10 @@ function GadgetsMenu({
       {/* Gadget Options */}
 
       <ul className="space-y-1">
-
         {options.map(({ label, category }) => (
           <li key={category}>
-
             <button
               type="button"
-
               onClick={() => {
                 if (isBuy) {
                   onBuy(category);
@@ -333,19 +322,13 @@ function GadgetsMenu({
                   onSell(category);
                 }
               }}
-
               className="flex min-h-[52px] w-full items-center rounded-md px-4 py-3 text-left text-[15px] font-medium text-zinc-900 transition-colors duration-200 hover:bg-brand-soft hover:text-brand-dark focus-visible:bg-brand-soft focus-visible:text-brand-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand"
             >
-
               {label}
-
             </button>
-
           </li>
         ))}
-
       </ul>
-
     </section>
   );
 }
@@ -500,7 +483,6 @@ export default function CategoryNav({
       ref={navRef}
       aria-label="Shop categories"
       className="relative z-10 flex min-w-0 gap-4 border-b border-zinc-200 bg-white px-[4%] sm:gap-[15px]"
-
       onBlur={(event) => {
         if (
           event.relatedTarget &&
@@ -511,7 +493,6 @@ export default function CategoryNav({
           closeMenu();
         }
       }}
-
       onKeyDown={(event) => {
         if (
           event.key === 'Escape' &&
@@ -525,7 +506,6 @@ export default function CategoryNav({
         }
       }}
     >
-
       {/* ALL BUTTON */}
 
       <button
@@ -533,20 +513,17 @@ export default function CategoryNav({
         type="button"
         aria-expanded={expanded}
         aria-controls="all-categories-panel"
-
         onClick={() => {
           setDeviceCategory(null);
           setActiveSubmenu(null);
           setExpanded((current) => !current);
         }}
-
         className={`${tab} ${
           expanded || active === 'All'
             ? 'border-brand text-brand-dark'
             : 'border-transparent'
         }`}
       >
-
         All
 
         <ChevronDown
@@ -556,7 +533,6 @@ export default function CategoryNav({
           }`}
           aria-hidden="true"
         />
-
       </button>
 
       {/* MAIN DROPDOWN */}
@@ -564,7 +540,6 @@ export default function CategoryNav({
       <div
         id="all-categories-panel"
         hidden={!expanded}
-
         className={`
           absolute
           left-[4%]
@@ -586,7 +561,6 @@ export default function CategoryNav({
           }
         `}
       >
-
         {expanded && (
           <div className="flex max-h-[70dvh] min-w-0">
 
@@ -607,7 +581,6 @@ export default function CategoryNav({
                 }
               `}
             >
-
               <h2 className="px-3 pb-2 pt-1 text-lg font-bold">
                 Sell
               </h2>
@@ -615,7 +588,6 @@ export default function CategoryNav({
               {/* EXISTING SELL OPTIONS */}
 
               <ul className="border-b border-zinc-100 pb-2 pl-2">
-
                 {sellOptions.map(
                   ([label, category]) => {
                     const hasOptions =
@@ -626,28 +598,23 @@ export default function CategoryNav({
 
                     return (
                       <li key={category}>
-
                         <button
                           type="button"
-
                           aria-expanded={
                             hasOptions
                               ? isOpen
                               : undefined
                           }
-
                           aria-controls={
                             isOpen
                               ? 'device-options'
                               : undefined
                           }
-
                           className={`${row} ${
                             isOpen
                               ? 'bg-brand-soft text-brand-dark'
                               : ''
                           }`}
-
                           onClick={(event) => {
                             setActiveSubmenu(null);
 
@@ -665,13 +632,10 @@ export default function CategoryNav({
                             }
                           }}
                         >
-
                           {label}
 
                           <ChevronRight size={17} />
-
                         </button>
-
                       </li>
                     );
                   }
@@ -680,26 +644,20 @@ export default function CategoryNav({
                 {/* MORE CATEGORIES */}
 
                 <li>
-
                   <details className="group">
-
                     <summary className={disclosure}>
-
                       More
 
                       <ChevronRight
                         size={17}
                         className="group-open:rotate-90"
                       />
-
                     </summary>
 
                     <ul className="ml-3 border-l border-zinc-200 pl-2 text-sm">
-
                       {moreCategories.map(
                         (category) => (
                           <li key={category}>
-
                             <button
                               type="button"
                               className={row}
@@ -709,61 +667,48 @@ export default function CategoryNav({
                             >
                               {category}
                             </button>
-
                           </li>
                         )
                       )}
-
                     </ul>
-
                   </details>
-
                 </li>
-
               </ul>
 
               {/* REPAIR */}
 
               <details className="group">
-
                 <summary
                   className={`${disclosure} font-bold`}
                 >
-
                   Repair
 
                   <ChevronRight
                     size={17}
                     className="group-open:rotate-90"
                   />
-
                 </summary>
 
                 <p className="px-3 pb-3 text-sm text-zinc-600">
                   Online repair booking is unavailable.
                 </p>
-
               </details>
 
               {/* SELL GADGETS */}
 
               <button
                 type="button"
-
                 aria-expanded={
                   activeSubmenu === 'sell-gadgets'
                 }
-
                 aria-controls={
                   activeSubmenu === 'sell-gadgets'
                     ? 'sell-gadgets-panel'
                     : undefined
                 }
-
                 onClick={(event) =>
                   toggleGadgets(event, 'sell-gadgets')
                 }
-
                 className={`
                   ${row}
                   min-h-[60px]
@@ -776,32 +721,26 @@ export default function CategoryNav({
                   }
                 `}
               >
-
                 Sell Gadgets
 
                 <ChevronRight size={19} />
-
               </button>
 
-              {/* BUY GADGETS - NEW DROPDOWN */}
+              {/* BUY GADGETS */}
 
               <button
                 type="button"
-
                 aria-expanded={
                   activeSubmenu === 'buy-gadgets'
                 }
-
                 aria-controls={
                   activeSubmenu === 'buy-gadgets'
                     ? 'buy-gadgets-panel'
                     : undefined
                 }
-
                 onClick={(event) =>
                   toggleGadgets(event, 'buy-gadgets')
                 }
-
                 className={`
                   ${row}
                   min-h-[60px]
@@ -814,36 +753,29 @@ export default function CategoryNav({
                   }
                 `}
               >
-
                 Buy Gadgets
 
                 <ChevronRight size={19} />
-
               </button>
 
               {/* RECYCLE */}
 
               <details className="group">
-
                 <summary
                   className={`${disclosure} min-h-[60px] text-base font-bold`}
                 >
-
                   Recycle
 
                   <ChevronRight
                     size={19}
                     className="group-open:rotate-90"
                   />
-
                 </summary>
 
                 <p className="px-3 pb-3 text-sm text-zinc-600">
                   Online recycling requests are unavailable.
                 </p>
-
               </details>
-
             </div>
 
             {/* RIGHT SIDE SELL OR BUY DROPDOWN */}
@@ -859,26 +791,18 @@ export default function CategoryNav({
               />
             )}
 
-            {/* EXISTING DEVICE BRANDS AND MODELS */}
+            {/* DEVICE BRANDS AND MODELS */}
 
             {deviceOptions && !activeSubmenu && (
-
               <DeviceOptions
-
                 key={deviceCategory}
-
                 products={products.filter(
                   (product) =>
-                    product.category ===
-                    deviceCategory
+                    product.category === deviceCategory
                 )}
-
                 label={deviceOptions.label}
-
                 plural={deviceOptions.plural}
-
                 headingRef={deviceHeadingRef}
-
                 onBack={() => {
                   setDeviceCategory(null);
 
@@ -886,7 +810,6 @@ export default function CategoryNav({
                     deviceTriggerRef.current?.focus();
                   });
                 }}
-
                 onBrowse={(selection) => {
                   closeMenu();
 
@@ -895,66 +818,46 @@ export default function CategoryNav({
                     selection
                   );
                 }}
-
                 onSell={() =>
                   openSell(deviceOptions.label)
                 }
-
               />
-
             )}
-
           </div>
         )}
-
       </div>
 
       {/* HORIZONTAL CATEGORY NAVIGATION */}
 
       <div className="flex min-w-0 flex-1 gap-4 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:justify-between sm:gap-[15px]">
-
-        {navCategories
-          .filter(
-            (category) => category !== 'All'
-          )
-          .map((category) => (
-
-            <button
-              key={category}
-              type="button"
-
-              onClick={() => {
-                closeMenu();
-                onSelect(category);
-              }}
-
-              className={`${tab} ${
-                active === category
-                  ? 'border-brand text-brand-dark'
-                  : 'border-transparent'
-              }`}
-            >
-
-              {category}
-
-            </button>
-
-          ))}
+        {filteredNavCategories.map((category) => (
+          <button
+            key={category}
+            type="button"
+            onClick={() => {
+              closeMenu();
+              onSelect(category);
+            }}
+            className={`${tab} ${
+              active === category
+                ? 'border-brand text-brand-dark'
+                : 'border-transparent'
+            }`}
+          >
+            {category}
+          </button>
+        ))}
 
         <button
           type="button"
           onClick={() => openSell()}
           className={`${tab} border-transparent`}
         >
-
           Sell your device
 
           <ArrowRight size={15} />
-
         </button>
-
       </div>
-
     </nav>
   );
 }
