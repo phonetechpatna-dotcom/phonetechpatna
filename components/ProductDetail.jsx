@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Heart, Search, Share2, ShieldCheck, ShoppingCart, Store } from 'lucide-react';
 import { money } from '@/lib/utils';
 import ProductOptions from './ProductOptions';
@@ -20,6 +20,13 @@ export default function ProductDetail({
   const [shareUrl, setShareUrl] = useState('');
   const images = [product?.image, ...(product?.gallery_images ?? [])].filter(Boolean);
 
+  useEffect(() => {
+    setPhoto(0);
+    setShowShopInfo(false);
+    setShareMessage('');
+    setShareUrl('');
+  }, [product?.id]);
+
   async function shareProduct() {
     const url = window.location.href;
     setShareMessage('');
@@ -38,8 +45,8 @@ export default function ProductDetail({
   }
 
   const inStock = Number(product?.stock) > 0;
-  const savings = product ? product.mrp - product.price : 0;
-  const discount = savings > 0 ? Math.round((savings / product.mrp) * 100) : 0;
+  const savings = product ? Math.max(0, Number(product.mrp || 0) - Number(product.price || 0)) : 0;
+  const discount = savings > 0 && Number(product?.mrp) > 0 ? Math.round((savings / product.mrp) * 100) : 0;
 
   return (
     <div className="min-h-screen bg-zinc-50">
@@ -109,7 +116,7 @@ export default function ProductDetail({
                   </div>
                 ) : (
                   <div className="flex min-h-0 flex-1 items-center justify-center px-12 py-5 sm:px-16 sm:py-8">
-                    <img fetchPriority="high" src={images[photo] || images[0]} alt={product.name} className="size-full object-contain" />
+                    {images.length ? <img fetchPriority="high" src={images[photo] || images[0]} alt={product.name} className="size-full object-contain" /> : <p className="text-sm text-zinc-500">No product image available</p>}
                   </div>
                 )}
               </div>
@@ -148,7 +155,7 @@ export default function ProductDetail({
                 {product.name}
               </h1>
               <p className="mt-1.5 text-sm text-zinc-600 sm:text-base">
-                {product.brand} <span aria-hidden="true">·</span> {product.condition} condition
+                {[product.brand, product.condition && `${product.condition} condition`, product.ram && `${product.ram} RAM`, product.storage && `${product.storage} Storage`, product.color].filter(Boolean).join(" · ")}
               </p>
 
               <div className="mt-4 rounded-2xl border border-zinc-200 bg-white p-4 sm:mt-6 sm:p-6">
@@ -163,7 +170,7 @@ export default function ProductDetail({
                   {inStock ? 'In stock' : 'Out of stock'}
                 </p>
               </div>
-              <ProductOptions product={product} variants={variants} onSelect={onSelectOption} />
+              <ProductOptions product={product} variants={variants ?? []} onSelect={onSelectOption} />
             </section>
             <ProductShopping
               product={product}
@@ -186,7 +193,7 @@ export default function ProductDetail({
               </button>
               <button type="button" disabled={!inStock} onClick={() => onBuy(product)}
                 className="flex min-h-12 flex-[1.25] items-center justify-center gap-2 rounded-xl bg-ink px-2 text-sm font-bold text-white hover:bg-zinc-800 sm:flex-none sm:px-9">
-                {inStock ? 'Buy now' : 'Out of stock'} {inStock && <ArrowRight size={18} aria-hidden="true" />}
+                {inStock ? `Buy now · ${money(product.price)}` : 'Out of stock'} {inStock && <ArrowRight size={18} aria-hidden="true" />}
               </button>
             </div>
           </div>

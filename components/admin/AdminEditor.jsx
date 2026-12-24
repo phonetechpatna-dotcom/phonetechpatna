@@ -42,6 +42,57 @@ function Save({ busy, children = 'Save changes' }) {
   return <button disabled={busy} className="btn-primary justify-self-start" type="submit">{busy ? 'Working…' : children}</button>;
 }
 
+const ramOptions = ['2 GB', '3 GB', '4 GB', '6 GB', '8 GB', '12 GB', '16 GB', '18 GB', '24 GB'];
+const storageOptions = ['16 GB', '32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB'];
+const colorOptions = ['Black', 'White', 'Blue', 'Green', 'Red', 'Silver', 'Gold', 'Grey', 'Purple', 'Pink', 'Orange', 'Yellow', 'Titanium', 'Brown', 'Beige'];
+
+function ProductChoices({ label, name, value, options }) {
+  const initial = String(value ?? '');
+  const [selected, setSelected] = useState(options.includes(initial) ? initial : initial ? '__custom__' : '');
+  const [custom, setCustom] = useState(options.includes(initial) ? '' : initial);
+  return (
+    <div className="grid min-w-0 gap-2">
+      <span className="text-sm font-semibold">{label}</span>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
+        {[...options, '__custom__'].map(option => (
+          <label key={option} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${selected === option ? 'border-zinc-900 bg-zinc-100' : 'border-zinc-200'}`}>
+            <input type="checkbox" checked={selected === option} onChange={e => setSelected(e.target.checked ? option : '')} className="size-4 accent-brand-dark" />
+            {option === '__custom__' ? 'Custom' : option}
+          </label>
+        ))}
+      </div>
+      {selected === '__custom__' ? <input name={name} aria-label={`Custom ${label}`} value={custom} onChange={e => setCustom(e.target.value)} maxLength={80} required /> : <input type="hidden" name={name} value={selected} />}
+    </div>
+  );
+}
+
+function MemoryChoices({ row }) {
+  const combinations = ramOptions.flatMap(ram => storageOptions.map(storage => ({ ram, storage, key: `${ram}|${storage}` })));
+  const initial = `${row.ram ?? ''}|${row.storage ?? ''}`;
+  const [selected, setSelected] = useState(combinations.some(v => v.key === initial) ? initial : row.ram || row.storage ? '__custom__' : '');
+  const [ram, setRam] = useState(row.ram ?? '');
+  const [storage, setStorage] = useState(row.storage ?? '');
+  const current = combinations.find(v => v.key === selected);
+  return (
+    <section className="grid gap-3 sm:col-span-2">
+      <h3 className="text-sm font-bold">RAM + ROM variant (select one per SKU)</h3>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Memory variant">
+        {combinations.filter(v => ['4 GB','6 GB','8 GB','12 GB','16 GB'].includes(v.ram) && ['64 GB','128 GB','256 GB','512 GB'].includes(v.storage) || v.key === selected).map(v => (
+          <label key={v.key} className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm ${selected === v.key ? 'border-zinc-900 bg-zinc-100 font-bold' : 'border-zinc-200'}`}>
+            <input type="checkbox" checked={selected === v.key} onChange={e => setSelected(e.target.checked ? v.key : '')} className="size-4 accent-brand-dark" />
+            {v.storage} + {v.ram}
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected === '__custom__'} onChange={e => setSelected(e.target.checked ? '__custom__' : '')} /> Custom RAM + ROM</label>
+      {selected === '__custom__' ? <div className={formGrid}>
+        <input name="ram" aria-label="Custom RAM" placeholder="RAM e.g. 6 GB" value={ram} onChange={e => setRam(e.target.value)} maxLength={80} required />
+        <input name="storage" aria-label="Custom storage" placeholder="ROM e.g. 128 GB" value={storage} onChange={e => setStorage(e.target.value)} maxLength={80} required />
+      </div> : <><input type="hidden" name="ram" value={current?.ram ?? ''} /><input type="hidden" name="storage" value={current?.storage ?? ''} /></>}
+    </section>
+  );
+}
+
 function ProductEditor({ row, save, busy }) {
   const [images, setImages] = useState(() => [...new Set([row.image, ...(row.gallery_images ?? [])].filter(Boolean))]);
   const [newUrl, setNewUrl] = useState('');
@@ -95,16 +146,20 @@ function ProductEditor({ row, save, busy }) {
         });
       }}>
         <fieldset disabled={archived || busy} className="grid min-w-0 gap-4 disabled:opacity-70">
+          <section className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
+            <h3 className="font-bold text-zinc-900">Product variants</h3>
+            <p className="mt-1">Create one product record for each RAM, storage and color combination. Use the same variant group for all versions of the same phone and a unique SKU for each version.</p>
+            <p className="mt-1">Each variant has its own price, MRP, stock and images.</p>
+          </section>
           <div className={formGrid}>
             <Field label="Product name" name="name" value={row.name} required maxLength={160} />
             <Field label="Brand" name="brand" value={row.brand} required maxLength={80} />
             <Field label="Category" name="category" value={row.category || categories[0]} options={[...new Set([...categories, row.category].filter(Boolean))].map((category) => [category, category])} required />
             <Field label="Condition" name="condition" value={row.condition} required maxLength={80} />
-            <Field label="SKU" name="sku" value={row.sku} maxLength={80} />
-            <Field label="Variant group" name="variant_group" value={row.variant_group} maxLength={100} />
-            <Field label="RAM" name="ram" value={row.ram} maxLength={80} placeholder="e.g. 8 GB" />
-            <Field label="Storage" name="storage" value={row.storage} maxLength={80} />
-            <Field label="Color" name="color" value={row.color} maxLength={80} />
+            <Field label="SKU" name="sku" value={row.sku} maxLength={80} placeholder="e.g. RM12X-6-128-GRN" />
+            <Field label="Variant group" name="variant_group" value={row.variant_group} maxLength={100} placeholder="e.g. realme-12x-5g" />
+            <MemoryChoices row={row} />
+            <ProductChoices label="Color" name="color" value={row.color} options={colorOptions} />
             <Field label="Price (₹)" name="price" type="number" min={0} value={row.price} required />
             <Field label="MRP (₹)" name="mrp" type="number" min={0} value={row.mrp} required />
             <Field label="Low-stock threshold" name="low_stock_threshold" type="number" min={0} value={row.low_stock_threshold ?? 2} required />
@@ -320,7 +375,7 @@ export function Json({ value }) {
 
 export default function AdminEditor({ section, row, request, save, busy }) {
   switch (section) {
-    case 'products': return <ProductEditor row={row} save={save} busy={busy} />;
+    case 'products': return <ProductEditor key={row.id ?? "new-product"} row={row} save={save} busy={busy} />;
     case 'orders':
     case 'delivery': return <OrderEditor row={row} request={request} save={save} busy={busy} />;
     case 'reviews': return <ReviewEditor row={row} request={request} save={save} busy={busy} />;

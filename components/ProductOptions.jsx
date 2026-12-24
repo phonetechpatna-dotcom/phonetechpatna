@@ -1,33 +1,31 @@
-
 import {
-  BadgeCheck,
   BriefcaseBusiness,
-  ChevronDown,
-  HardDrive,
-  Palette,
   CreditCard,
   WalletCards,
   Truck,
   Landmark,
 } from 'lucide-react';
 
-const fields = [
-  {
-    key: 'condition',
-    label: 'Condition',
-    Icon: BadgeCheck,
-  },
-  {
-    key: 'storage',
-    label: 'Storage',
-    Icon: HardDrive,
-  },
-  {
-    key: 'color',
-    label: 'Color',
-    Icon: Palette,
-  },
-];
+const formatPrice = (value) => Number(value || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const memoryKey = (item) => JSON.stringify([item.storage || '', item.ram || '']);
+const memoryLabel = (item) => [item.storage, item.ram].filter(Boolean).join(' + ') || 'Standard';
+const inStock = (item) => Number(item.stock) > 0;
+
+function bestMatch(items, product, keys) {
+  const score = (item) => keys.reduce((sum, key) => sum + Number(item[key] === product[key]) * 2, 0) + Number(inStock(item));
+  return [...items].sort((a, b) => score(b) - score(a))[0];
+}
+
+function uniqueOptions(items, keyOf, product, matchKeys) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return [...groups.values()].map((group) => group.find((item) => item.id === product.id) || bestMatch(group, product, matchKeys));
+}
 
 // UPI Icon
 function UpiIcon({ size = 34 }) {
@@ -156,6 +154,19 @@ export default function ProductOptions({
   variants = [],
   onSelect,
 }) {
+  const all = [...new Map([...(variants || []), product].filter((item) => item && item.id != null && (item.id === product.id || (item.active !== false && !item.archived_at && (!product.variant_group || item.variant_group === product.variant_group)))).map((item) => [item.id, item])).values()];
+  const conditions = uniqueOptions(all, (item) => item.condition, product, ['color', 'ram', 'storage']);
+  const sameCondition = all.filter((item) => item.condition === product.condition);
+  const colors = uniqueOptions(sameCondition, (item) => item.color, product, ['ram', 'storage']);
+  const sameColor = sameCondition.filter((item) => item.color === product.color);
+  const memory = uniqueOptions(sameColor, memoryKey, product, []);
+  const selectVariant = (event, item, key) => {
+    if (item.id === product.id) { event.preventDefault(); return; }
+    if (onSelect && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) onSelect(event, item, key);
+  };
+  const href = (item) => `/?product=${encodeURIComponent(item.id)}`;
+  const cardClass = (selected) => `block rounded-xl border p-3 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ${selected ? 'border-zinc-900 bg-zinc-100 ring-1 ring-zinc-900' : 'border-zinc-200 bg-white hover:border-zinc-500'}`;
+
   return (
     <div className="mt-5 w-full min-w-0 max-w-full space-y-5">
 
@@ -201,180 +212,57 @@ export default function ProductOptions({
           Product options
         </h2>
 
-        <div className="divide-y divide-zinc-100 px-4 sm:px-6">
-
-          {fields.map(({ key, label, Icon }) => {
-            const current = product[key];
-
-            const alternatives = new Map();
-
-            const otherFields = fields.filter(
-              (field) => field.key !== key
-            );
-
-            for (const variant of variants) {
-              if (
-                !variant[key] ||
-                variant[key] === current
-              ) {
-                continue;
-              }
-
-              const matchingFields =
-                otherFields.filter(
-                  (field) =>
-                    variant[field.key] ===
-                    product[field.key]
-                ).length;
-
-              const rank =
-                matchingFields * 2 +
-                Number(variant.stock > 0);
-
-              const existing =
-                alternatives.get(variant[key]);
-
-              if (!existing || rank > existing.rank) {
-                alternatives.set(variant[key], {
-                  variant,
-                  rank,
-                });
-              }
-            }
-
-            if (!current && !alternatives.size) {
-              return null;
-            }
-
-            const row = (
-              <>
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand-dark">
-
-                  <Icon
-                    size={18}
-                    aria-hidden="true"
-                  />
-
-                </span>
-
-                <span className="min-w-0 flex-1 break-words text-sm font-bold">
-
-                  <span className="font-medium text-zinc-500">
-                    {label}
-                  </span>{' '}
-
-                  {current || 'Unspecified'}
-
-                </span>
-              </>
-            );
-
-            if (!alternatives.size) {
-              return (
-                <div
-                  key={key}
-                  id={`product-option-${key}`}
-                  tabIndex={-1}
-                  className="flex min-h-16 items-center gap-3"
-                >
-                  {row}
-                </div>
-              );
-            }
-
-            return (
-              <details
-                key={key}
-                className="group"
-              >
-
-                <summary
-                  id={`product-option-${key}`}
-                  className="flex min-h-16 cursor-pointer list-none items-center gap-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden"
-                >
-
-                  {row}
-
-                  <span className="flex shrink-0 items-center gap-1 text-xs font-bold text-brand-dark">
-
-                    +{alternatives.size} more
-
-                    <ChevronDown
-                      size={15}
-                      className="group-open:rotate-180"
-                      aria-hidden="true"
-                    />
-
-                  </span>
-
-                </summary>
-
-                <ul
-                  aria-label={`Other ${label.toLowerCase()} options`}
-                  className="space-y-2 pb-4 pl-12"
-                >
-
-                  {[...alternatives.values()].map(
-                    ({ variant }) => {
-                      const otherChanges =
-                        otherFields
-                          .filter(
-                            (field) =>
-                              variant[field.key] !==
-                              product[field.key]
-                          )
-                          .map(
-                            (field) =>
-                              `${field.label} ${
-                                variant[field.key] ||
-                                'unspecified'
-                              }`
-                          );
-
-                      if (Number(variant.stock) <= 0) {
-                        otherChanges.push(
-                          'Out of stock'
-                        );
-                      }
-
-                      return (
-                        <li key={variant.id}>
-
-                          <a
-                            href={`/?product=${encodeURIComponent(
-                              variant.id
-                            )}`}
-                            onClick={(event) =>
-                              onSelect(
-                                event,
-                                variant,
-                                key
-                              )
-                            }
-                            className="block rounded-lg border border-zinc-200 px-3 py-2 text-sm font-bold transition-colors hover:border-brand hover:bg-brand-soft"
-                          >
-
-                            {variant[key]}
-
-                            {otherChanges.length > 0 && (
-                              <span className="mt-0.5 block text-xs font-normal text-zinc-600">
-                                {otherChanges.join(' · ')}
-                              </span>
-                            )}
-
-                          </a>
-
-                        </li>
-                      );
-                    }
-                  )}
-
-                </ul>
-
-              </details>
-            );
-          })}
-
+        <div className="space-y-5 px-4 py-4 sm:px-6">
+          {conditions.length > 0 && (
+            <div id="product-option-condition" tabIndex={-1}>
+              <p className="mb-2 text-sm"><b>Condition:</b> {product.condition}</p>
+              <div className="flex flex-wrap gap-2">
+                {conditions.map((item) => (
+                  <a key={item.id} href={href(item)} aria-current={item.condition === product.condition ? 'true' : undefined} onClick={(event) => selectVariant(event, item, 'condition')} className={cardClass(item.condition === product.condition)}>{item.condition}</a>
+                ))}
+              </div>
+            </div>
+          )}
+          {colors.length > 0 && (
+            <div id="product-option-color" tabIndex={-1}>
+              <p className="mb-3 text-sm sm:text-base"><b>Selected Color:</b> {product.color}</p>
+              <div className="flex flex-wrap gap-2 sm:gap-3">
+                {colors.map((item) => {
+                  const available = sameCondition.some((v) => v.color === item.color && inStock(v));
+                  return (
+                    <a key={item.id} href={href(item)} aria-current={item.color === product.color ? 'true' : undefined} onClick={(event) => selectVariant(event, item, 'color')} className={`${cardClass(item.color === product.color)} w-[88px] !p-1.5 sm:w-[108px]`}>
+                      <div className="relative h-24 overflow-hidden rounded-lg bg-white sm:h-28">
+                        {item.image && <img src={item.image} alt={item.color} className="h-full w-full object-contain" loading="lazy" />}
+                        {!available && <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 bg-white/90 py-1 text-center text-[10px] font-bold text-red-700">Out of stock</span>}
+                      </div>
+                      <p className="mt-1 break-words text-center text-xs font-semibold">{item.color}</p>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {memory.length > 0 && (
+            <div id="product-option-storage" tabIndex={-1}>
+              <p className="mb-3 text-sm sm:text-base"><b>Variant:</b> {memoryLabel(product)}</p>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+                {memory.map((item) => {
+                  const selected = memoryKey(item) === memoryKey(product);
+                  const discount = Number(item.mrp) > Number(item.price) && Number(item.mrp) > 0 ? Math.round((1 - Number(item.price) / Number(item.mrp)) * 100) : 0;
+                  return (
+                    <a key={item.id} href={href(item)} aria-current={selected ? 'true' : undefined} onClick={(event) => selectVariant(event, item, 'storage')} className={`${cardClass(selected)} min-w-0 sm:min-w-[145px]`}>
+                      <p className={`break-words text-sm sm:text-base ${selected ? 'font-black' : 'font-medium'}`}>{memoryLabel(item)}</p>
+                      <div className="mt-2 border-t border-zinc-200 pt-2">
+                        {discount > 0 && <div className="flex flex-wrap items-center gap-1 text-xs sm:text-sm"><span className="font-bold text-emerald-700">↓{discount}%</span><span className="text-zinc-500 line-through">₹{formatPrice(item.mrp)}</span></div>}
+                        <p className="text-base font-black text-zinc-900">₹{formatPrice(item.price)}</p>
+                        {!inStock(item) && <p className="mt-1 text-xs font-semibold text-red-700">Out of stock</p>}
+                      </div>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
       </section>
