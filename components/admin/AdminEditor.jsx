@@ -78,37 +78,60 @@ function ColorChoices({ selected, setSelected, editing }) {
   );
 }
 
-function MemoryChoices({ row }) {
-  const combinations = ramOptions.flatMap(ram => storageOptions.map(storage => ({ ram, storage, key: `${ram}|${storage}` })));
-  const initial = `${row.ram ?? ''}|${row.storage ?? ''}`;
-  const [selected, setSelected] = useState(combinations.some(v => v.key === initial) ? initial : row.ram || row.storage ? '__custom__' : '');
-  const [ram, setRam] = useState(row.ram ?? '');
-  const [storage, setStorage] = useState(row.storage ?? '');
-  const current = combinations.find(v => v.key === selected);
+function MemoryChoices({ selected, setSelected, editing }) {
+  const [ram, setRam] = useState('');
+  const [storage, setStorage] = useState('');
+  const key = v => `${v.ram.trim().toLowerCase()}|${v.storage.trim().toLowerCase()}`;
+  const presets = ramOptions.flatMap(ram => storageOptions.map(storage => ({ ram, storage })));
+  const options = [...new Map([...presets, ...selected].map(v => [key(v), v])).values()];
+  function toggle(v) {
+    setSelected(current => current.some(item => key(item) === key(v))
+      ? current.filter(item => key(item) !== key(v))
+      : editing ? [v] : [...current, v]);
+  }
   return (
     <section className="grid gap-3 sm:col-span-2">
-      <h3 className="text-sm font-bold">RAM + ROM variant (select one per SKU)</h3>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Memory variant">
-        {combinations.filter(v => ['4 GB','6 GB','8 GB','12 GB','16 GB'].includes(v.ram) && ['64 GB','128 GB','256 GB','512 GB'].includes(v.storage) || v.key === selected).map(v => (
-          <label key={v.key} className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm ${selected === v.key ? 'border-zinc-900 bg-zinc-100 font-bold' : 'border-zinc-200'}`}>
-            <input type="checkbox" checked={selected === v.key} onChange={e => setSelected(e.target.checked ? v.key : '')} className="size-4 accent-brand-dark" />
-            {v.storage} + {v.ram}
-          </label>
-        ))}
+      <h3 className="text-sm font-bold">RAM + ROM ({editing ? 'select one' : 'select one or more'})</h3>
+      <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" role="group" aria-label="Memory variants">
+        {options.map(v => {
+          const checked = selected.some(item => key(item) === key(v));
+          return <label key={key(v)} className={`flex cursor-pointer items-center gap-2 rounded-xl border p-3 text-sm ${checked ? 'border-zinc-900 bg-zinc-100 font-bold' : 'border-zinc-200'}`}>
+            <input type="checkbox" checked={checked} onChange={() => toggle(v)} className="size-4 accent-brand-dark" />
+            {[v.storage, v.ram].filter(Boolean).join(' + ')}
+          </label>;
+        })}
       </div>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={selected === '__custom__'} onChange={e => setSelected(e.target.checked ? '__custom__' : '')} /> Custom RAM + ROM</label>
-      {selected === '__custom__' ? <div className={formGrid}>
-        <input name="ram" aria-label="Custom RAM" placeholder="RAM e.g. 6 GB" value={ram} onChange={e => setRam(e.target.value)} maxLength={80} required />
-        <input name="storage" aria-label="Custom storage" placeholder="ROM e.g. 128 GB" value={storage} onChange={e => setStorage(e.target.value)} maxLength={80} required />
-      </div> : <><input type="hidden" name="ram" value={current?.ram ?? ''} /><input type="hidden" name="storage" value={current?.storage ?? ''} /></>}
+      <div className={formGrid}>
+        <input aria-label="Custom RAM" placeholder="RAM e.g. 6 GB" value={ram} onChange={e => setRam(e.target.value)} maxLength={80} />
+        <input aria-label="Custom storage" placeholder="ROM e.g. 128 GB" value={storage} onChange={e => setStorage(e.target.value)} maxLength={80} />
+      </div>
+      <button type="button" disabled={!ram.trim() && !storage.trim()} className="justify-self-start rounded-lg border px-3 py-2 text-sm font-bold" onClick={() => {
+        const v = { ram: ram.trim(), storage: storage.trim() };
+        setSelected(current => current.some(item => key(item) === key(v)) ? current : editing ? [v] : [...current, v]);
+        setRam(''); setStorage('');
+      }}>Add custom memory</button>
+      <p className="text-xs text-zinc-600">{selected.length} selected: {selected.map(v => [v.storage, v.ram].filter(Boolean).join(' + ')).join(', ')}</p>
     </section>
   );
 }
 
+const memoryPriceKey = (v) => JSON.stringify([v.ram.trim().toLowerCase(), v.storage.trim().toLowerCase()]);
+
 function ProductEditor({ row, save, busy }) {
   const [images, setImages] = useState(() => [...new Set([row.image, ...(row.gallery_images ?? [])].filter(Boolean))]);
+  const [memories, setMemories] = useState(() => row.ram || row.storage ? [{ ram: row.ram || '', storage: row.storage || '' }] : []);
   const [colors, setColors] = useState(() => row.color ? [row.color] : []);
   const [formError, setFormError] = useState('');
+  const [pricing, setPricing] = useState(() => ({
+    [memoryPriceKey({ ram: row.ram || '', storage: row.storage || '' })]: {
+      price: String(row.price ?? ''), mrp: String(row.mrp ?? ''),
+    },
+  }));
+  const pricedMemories = memories.length ? memories : [{ ram: '', storage: '' }];
+  function updatePrice(memory, field, value) {
+    const key = memoryPriceKey(memory);
+    setPricing(current => ({ ...current, [key]: { ...current[key], [field]: value } }));
+  }
   const [newUrl, setNewUrl] = useState('');
   const [preview, setPreview] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
@@ -159,16 +182,35 @@ function ProductEditor({ row, save, busy }) {
           ...values, image: images[0], gallery_images: images.slice(1), use_cases: lines(values.use_cases),
           active: values.active === 'on', featured: values.featured === 'on',
         };
-        if (colors.length <= 1) {
-          save('product.save', row.id, { ...payload, color: colors[0] || '' });
+        const selectedMemory = pricedMemories;
+        for (const memory of selectedMemory) {
+          const entry = pricing[memoryPriceKey(memory)];
+          if (!entry || !['price', 'mrp'].every(field => String(entry[field] ?? '').trim() !== '' && Number.isFinite(Number(entry[field])) && Number(entry[field]) >= 0)) {
+            setFormError('Enter a valid price and MRP for every selected memory combination.');
+            return;
+          }
+          if (Number(entry.price) > Number(entry.mrp)) {
+            setFormError('Selling price cannot exceed MRP.');
+            return;
+          }
+        }
+        const selectedColors = colors.length ? colors : [''];
+        const combinations = selectedMemory.flatMap(memory => selectedColors.map(color => ({ ...memory, color, ...pricing[memoryPriceKey(memory)] })));
+        if (combinations.length === 1) {
+          save('product.save', row.id, { ...payload, ...combinations[0] });
+          return;
+        }
+        if (row.id) {
+          setFormError('Edit existing variants individually. Create a new product to add multiple variants.');
           return;
         }
         if (!values.variant_group.trim() || !values.sku.trim()) {
-          setFormError('Enter a variant group and base SKU before creating multiple colors.');
+          setFormError('Enter a variant group and base SKU before creating multiple variants.');
           return;
         }
-        const variants = colors.map((color, index) => ({
-          ...payload, color,
+        const variants = combinations.map((combination, index) => ({
+          ...payload, ...combination,
+          variant_group: values.variant_group.trim(),
           sku: `${values.sku.trim()}-${index + 1}`,
         }));
         if (variants.some(variant => variant.sku.length > 80)) {
@@ -181,8 +223,8 @@ function ProductEditor({ row, save, busy }) {
         <fieldset disabled={archived || busy} className="grid min-w-0 gap-4 disabled:opacity-70">
           <section className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
             <h3 className="font-bold text-zinc-900">Product variants</h3>
-            <p className="mt-1">For new products, select multiple colors to create separate records with a shared variant group and unique SKUs. Existing products can edit one color.</p>
-            <p className="mt-1">New color variants initially share the entered price, MRP, opening stock and images. Edit each record separately afterward.</p>
+            <p className="mt-1">For new products, select multiple memory combinations and colors to create separate records with a shared variant group and unique SKUs. Existing products can edit one memory combination and color.</p>
+            <p className="mt-1">Enter a separate price and MRP for every memory combination. Selected colors share that combination’s pricing. Opening stock and images apply to each record.</p>
           </section>
           <div className={formGrid}>
             <Field label="Product name" name="name" value={row.name} required maxLength={160} />
@@ -191,10 +233,27 @@ function ProductEditor({ row, save, busy }) {
             <Field label="Condition" name="condition" value={row.condition} required maxLength={80} />
             <Field label="SKU" name="sku" value={row.sku} maxLength={80} placeholder="e.g. RM12X-6-128-GRN" />
             <Field label="Variant group" name="variant_group" value={row.variant_group} maxLength={100} placeholder="e.g. realme-12x-5g" />
-            <MemoryChoices row={row} />
+            <MemoryChoices selected={memories} setSelected={setMemories} editing={Boolean(row.id)} />
             <ColorChoices selected={colors} setSelected={setColors} editing={Boolean(row.id)} />
-            <Field label="Price (₹)" name="price" type="number" min={0} value={row.price} required />
-            <Field label="MRP (₹)" name="mrp" type="number" min={0} value={row.mrp} required />
+            <p className="text-sm font-semibold sm:col-span-2">{Math.max(1, memories.length) * Math.max(1, colors.length)} product record(s) will be saved. Opening stock applies to each record.</p>
+            <section className="grid gap-3 sm:col-span-2">
+              <h3 className="font-bold">Pricing by RAM + ROM</h3>
+              {pricedMemories.map(memory => {
+                const key = memoryPriceKey(memory);
+                const entry = pricing[key] || {};
+                return <div key={key} className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
+                  <h4 className="font-semibold">{[memory.ram && `${memory.ram} RAM`, memory.storage && `${memory.storage} ROM`].filter(Boolean).join(' + ') || 'Standard product'}</h4>
+                  <div className={formGrid}>
+                    <label className="grid gap-1 text-sm font-semibold">Selling price (₹)
+                      <input type="number" min="0" step="0.01" required value={entry.price ?? ''} onChange={e => updatePrice(memory, 'price', e.target.value)} placeholder="Enter selling price" />
+                    </label>
+                    <label className="grid gap-1 text-sm font-semibold">MRP (₹)
+                      <input type="number" min="0" step="0.01" required value={entry.mrp ?? ''} onChange={e => updatePrice(memory, 'mrp', e.target.value)} placeholder="Enter MRP" />
+                    </label>
+                  </div>
+                </div>;
+              })}
+            </section>
             <Field label="Low-stock threshold" name="low_stock_threshold" type="number" min={0} value={row.low_stock_threshold ?? 2} required />
             {!row.id && <Field label="Opening stock" name="stock" type="number" min={0} value={0} required />}
             {!row.id && <Field label="Opening stock reason" name="reason" maxLength={300} />}
