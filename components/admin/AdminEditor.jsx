@@ -46,23 +46,35 @@ const ramOptions = ['2 GB', '3 GB', '4 GB', '6 GB', '8 GB', '12 GB', '16 GB', '1
 const storageOptions = ['16 GB', '32 GB', '64 GB', '128 GB', '256 GB', '512 GB', '1 TB', '2 TB'];
 const colorOptions = ['Black', 'White', 'Blue', 'Green', 'Red', 'Silver', 'Gold', 'Grey', 'Purple', 'Pink', 'Orange', 'Yellow', 'Titanium', 'Brown', 'Beige'];
 
-function ProductChoices({ label, name, value, options }) {
-  const initial = String(value ?? '');
-  const [selected, setSelected] = useState(options.includes(initial) ? initial : initial ? '__custom__' : '');
-  const [custom, setCustom] = useState(options.includes(initial) ? '' : initial);
+function ColorChoices({ selected, setSelected, editing }) {
+  const [custom, setCustom] = useState('');
+  const options = [...new Set([...colorOptions, ...selected])];
+  function toggle(color) {
+    setSelected(current => current.includes(color)
+      ? current.filter(item => item !== color)
+      : editing ? [color] : [...current, color]);
+  }
   return (
-    <div className="grid min-w-0 gap-2">
-      <span className="text-sm font-semibold">{label}</span>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={label}>
-        {[...options, '__custom__'].map(option => (
-          <label key={option} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${selected === option ? 'border-zinc-900 bg-zinc-100' : 'border-zinc-200'}`}>
-            <input type="checkbox" checked={selected === option} onChange={e => setSelected(e.target.checked ? option : '')} className="size-4 accent-brand-dark" />
-            {option === '__custom__' ? 'Custom' : option}
+    <section className="grid gap-3 sm:col-span-2">
+      <h3 className="text-sm font-bold">Color {editing ? '(select one)' : '(select one or more)'}</h3>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {options.map(color => (
+          <label key={color} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm ${selected.includes(color) ? 'border-zinc-900 bg-zinc-100 font-bold' : 'border-zinc-200'}`}>
+            <input type="checkbox" checked={selected.includes(color)} onChange={() => toggle(color)} className="size-4 accent-brand-dark" />
+            {color}
           </label>
         ))}
       </div>
-      {selected === '__custom__' ? <input name={name} aria-label={`Custom ${label}`} value={custom} onChange={e => setCustom(e.target.value)} maxLength={80} required /> : <input type="hidden" name={name} value={selected} />}
-    </div>
+      <div className="flex gap-2">
+        <input aria-label="Custom color" placeholder="Custom color name" maxLength={80} value={custom} onChange={e => setCustom(e.target.value)} className="min-w-0 flex-1" />
+        <button type="button" className="rounded-lg border px-3 text-sm font-bold" disabled={!custom.trim()} onClick={() => {
+          const color = custom.trim();
+          if (!selected.some(item => item.toLowerCase() === color.toLowerCase())) setSelected(current => editing ? [color] : [...current, color]);
+          setCustom('');
+        }}>Add color</button>
+      </div>
+      <p className="text-xs text-zinc-600">{selected.length} selected. {selected.join(', ')}</p>
+    </section>
   );
 }
 
@@ -95,6 +107,8 @@ function MemoryChoices({ row }) {
 
 function ProductEditor({ row, save, busy }) {
   const [images, setImages] = useState(() => [...new Set([row.image, ...(row.gallery_images ?? [])].filter(Boolean))]);
+  const [colors, setColors] = useState(() => row.color ? [row.color] : []);
+  const [formError, setFormError] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const [preview, setPreview] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
@@ -140,16 +154,35 @@ function ProductEditor({ row, save, busy }) {
     <>
       <form className="grid gap-5" onSubmit={(event) => {
         const values = fields(event);
-        save('product.save', row.id, {
+        setFormError('');
+        const payload = {
           ...values, image: images[0], gallery_images: images.slice(1), use_cases: lines(values.use_cases),
           active: values.active === 'on', featured: values.featured === 'on',
-        });
+        };
+        if (colors.length <= 1) {
+          save('product.save', row.id, { ...payload, color: colors[0] || '' });
+          return;
+        }
+        if (!values.variant_group.trim() || !values.sku.trim()) {
+          setFormError('Enter a variant group and base SKU before creating multiple colors.');
+          return;
+        }
+        const variants = colors.map((color, index) => ({
+          ...payload, color,
+          sku: `${values.sku.trim()}-${index + 1}`,
+        }));
+        if (variants.some(variant => variant.sku.length > 80)) {
+          setFormError('Use a shorter base SKU.');
+          return;
+        }
+        // Requires an atomic, authorized server-side batch creation action.
+        save('product.saveMany', null, { variants });
       }}>
         <fieldset disabled={archived || busy} className="grid min-w-0 gap-4 disabled:opacity-70">
           <section className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
             <h3 className="font-bold text-zinc-900">Product variants</h3>
-            <p className="mt-1">Create one product record for each RAM, storage and color combination. Use the same variant group for all versions of the same phone and a unique SKU for each version.</p>
-            <p className="mt-1">Each variant has its own price, MRP, stock and images.</p>
+            <p className="mt-1">For new products, select multiple colors to create separate records with a shared variant group and unique SKUs. Existing products can edit one color.</p>
+            <p className="mt-1">New color variants initially share the entered price, MRP, opening stock and images. Edit each record separately afterward.</p>
           </section>
           <div className={formGrid}>
             <Field label="Product name" name="name" value={row.name} required maxLength={160} />
@@ -159,7 +192,7 @@ function ProductEditor({ row, save, busy }) {
             <Field label="SKU" name="sku" value={row.sku} maxLength={80} placeholder="e.g. RM12X-6-128-GRN" />
             <Field label="Variant group" name="variant_group" value={row.variant_group} maxLength={100} placeholder="e.g. realme-12x-5g" />
             <MemoryChoices row={row} />
-            <ProductChoices label="Color" name="color" value={row.color} options={colorOptions} />
+            <ColorChoices selected={colors} setSelected={setColors} editing={Boolean(row.id)} />
             <Field label="Price (₹)" name="price" type="number" min={0} value={row.price} required />
             <Field label="MRP (₹)" name="mrp" type="number" min={0} value={row.mrp} required />
             <Field label="Low-stock threshold" name="low_stock_threshold" type="number" min={0} value={row.low_stock_threshold ?? 2} required />
@@ -198,10 +231,11 @@ function ProductEditor({ row, save, busy }) {
             {uploadStatus && <p role="alert" className="mt-2 text-sm text-red-700">{uploadStatus}</p>}
           </section>
         </fieldset>
+        {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
         <div className="flex flex-wrap gap-2">
-          {!archived && <Save busy={busy || uploading || !images.length}>{row.id ? 'Save product' : 'Create product'}</Save>}
+          {!archived && <Save busy={busy || uploading || !images.length}>{row.id ? 'Save product' : colors.length > 1 ? `Create ${colors.length} color variants` : 'Create product'}</Save>}
           <button type="button" className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-bold" onClick={(event) => {
-            setPreviewProduct(Object.fromEntries(new FormData(event.currentTarget.form)));
+            setPreviewProduct({ ...Object.fromEntries(new FormData(event.currentTarget.form)), color: colors.join(', ') });
             setPreview(!preview);
           }}><Eye size={16} /> {preview ? 'Hide preview' : 'Preview product'}</button>
           {row.active && <a className="rounded-lg border px-4 py-2 text-sm font-bold" href={`/?product=${row.id}`} target="_blank" rel="noreferrer">View storefront</a>}
@@ -211,6 +245,7 @@ function ProductEditor({ row, save, busy }) {
         {images[0] && <img alt="" src={images[0]} className="mb-3 h-36 w-full object-contain" />}
         <h3 className="text-lg font-bold">{previewProduct.name || row.name || 'Product name'}</h3>
         <p className="text-sm text-zinc-600">{previewProduct.condition || row.condition}</p>
+        <p className="text-sm text-zinc-600">{previewProduct.color}</p>
         <p className="mt-1 font-bold">{money(previewProduct.price || row.price || 0)}</p>
       </div>}
       {row.id && !archived && <div className="mt-5 border-t pt-5">
