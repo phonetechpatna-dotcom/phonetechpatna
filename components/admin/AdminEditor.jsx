@@ -143,23 +143,29 @@ function ProductEditor({ row, save, busy }) {
   async function upload(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file || images.length >= 12) return;
-    const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
-    const extension = extensions[file.type];
-    if (!extension || file.size > 5 * 1024 * 1024) {
+    if (!file || uploading || images.length >= 12) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
       setUploadStatus('Select a JPG, PNG, WebP, or AVIF under 5 MB.');
       return;
     }
     setUploading(true);
     setUploadStatus('');
     try {
-      const path = `${crypto.randomUUID()}.${extension}`;
-      const { error } = await supabase.storage.from('product-images').upload(path, file, { contentType: file.type });
-      if (error) throw error;
-      const { data } = supabase.storage.from('product-images').getPublicUrl(path);
-      setImages((current) => [...current, data.publicUrl].slice(0, 12));
-    } catch {
-      setUploadStatus('Upload failed. Check Storage access and try again.');
+      const { data: { session }, error } = await supabase.auth.getSession();
+      if (error || !session?.access_token) throw new Error('Please sign in again.');
+      const formData = new FormData();
+      formData.append('file', file);
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok || !data.url) throw new Error(data.error || 'Image upload failed.');
+      setImages(current => [...current, data.url].slice(0, 12));
+    } catch (error) {
+      setUploadStatus(error.message || 'Image upload failed.');
     } finally {
       setUploading(false);
     }
