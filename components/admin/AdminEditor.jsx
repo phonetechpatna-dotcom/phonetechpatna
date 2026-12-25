@@ -107,9 +107,25 @@ function ProductEditor({ row, save, busy }) {
   const [formError, setFormError] = useState('');
   const [pricing, setPricing] = useState(() => ({
     [memoryPriceKey({ ram: row.ram || '', storage: row.storage || '' })]: {
-      price: String(row.price ?? ''), mrp: String(row.mrp ?? ''), sku: String(row.sku ?? ''),
+      price: String(row.price ?? ''), mrp: String(row.mrp ?? ''),
     },
   }));
+  const skuKey = (memory, color) => JSON.stringify([memoryPriceKey(memory), color.trim().toLowerCase()]);
+  const [productName, setProductName] = useState(row.name ?? '');
+  const [brand, setBrand] = useState(row.brand ?? '');
+  function automaticSku(memory, color, name = productName, maker = brand) {
+    if (row.id && row.sku) return row.sku;
+    if (!name.trim()) return '';
+    const clean = value => String(value).normalize('NFKD').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const model = clean(name);
+    const brandCode = clean(maker);
+    const prefix = /^NOTHING-PHONE-4A$/.test(model) ? 'NP4A' : (brandCode && !model.startsWith(brandCode + '-') && model !== brandCode ? `${brandCode}-${model}` : model);
+    const memoryCode = value => clean(value).replace(/-?GB$/, '').replace(/-?TB$/, 'TB') || 'NA';
+    const colorCodes = { BLACK: 'BLK', WHITE: 'WHT', BLUE: 'BLU', GREEN: 'GRN', RED: 'RED', SILVER: 'SLV', GOLD: 'GLD', GREY: 'GRY', PINK: 'PNK' };
+    const shade = clean(color);
+    const suffix = [memoryCode(memory.ram), memoryCode(memory.storage), colorCodes[shade] || shade || 'DEFAULT'].join('-');
+    return `${prefix}-${suffix}`;
+  }
   const pricedMemories = memories.length ? memories : [{ ram: '', storage: '' }];
   function updatePrice(memory, field, value) {
     const key = memoryPriceKey(memory);
@@ -186,10 +202,6 @@ function ProductEditor({ row, save, busy }) {
             setFormError('Enter a valid price and MRP for every selected memory combination.');
             return;
           }
-          if (!String(entry.sku ?? '').trim() || entry.sku.trim().length > 80) {
-            setFormError('Enter a valid SKU (maximum 80 characters) for every memory combination.');
-            return;
-          }
           if (Number(entry.price) > Number(entry.mrp)) {
             setFormError('Selling price cannot exceed MRP.');
             return;
@@ -197,12 +209,11 @@ function ProductEditor({ row, save, busy }) {
         }
         const combinations = selectedMemory.flatMap(memory => selectedColors.map(color => {
           const entry = pricing[memoryPriceKey(memory)];
-          const colorSuffix = color.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-          const sku = selectedColors.length > 1 ? `${entry.sku.trim()}-${colorSuffix}` : entry.sku.trim();
+          const sku = automaticSku(memory, color, values.name, values.brand);
           return { ...memory, color, ...entry, sku, image: imagesFor(color)[0], gallery_images: imagesFor(color).slice(1) };
         }));
-        if (combinations.some(v => v.sku.length > 80) || new Set(combinations.map(v => v.sku.toUpperCase())).size !== combinations.length) {
-          setFormError('Each variant must have a unique SKU of at most 80 characters.');
+        if (combinations.some(v => !v.sku || v.sku.length > 80) || new Set(combinations.map(v => v.sku.toUpperCase())).size !== combinations.length) {
+          setFormError('Generated SKUs must be unique and at most 80 characters. Check product name and color selections.');
           return;
         }
         if (combinations.length === 1) {
@@ -232,29 +243,32 @@ function ProductEditor({ row, save, busy }) {
           <details className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
             <summary className="cursor-pointer font-bold text-zinc-900">How product variants work</summary>
             <p className="mt-1">For new products, select multiple memory combinations and colors to create separate records with a shared variant group and unique SKUs. Existing products can edit one memory combination and color.</p>
-            <p className="mt-1">Enter a separate SKU, price and MRP for every memory combination. Selected colors share that combination’s pricing. Opening stock applies to each record. Images are shared only by variants of the same color.</p>
+            <p className="mt-1">Enter price and MRP for every memory combination. SKUs are generated automatically for each memory and color combination. Selected colors share that combination’s pricing. Opening stock applies to each record. Images are shared only by variants of the same color.</p>
           </details>
           <h3 className="font-bold">01. Basic information</h3>
           <div className={formGrid}>
-            <Field label="Product name" name="name" value={row.name} required maxLength={160} />
-            <Field label="Brand" name="brand" value={row.brand} required maxLength={80} />
+            <Field label="Product name" name="name" value={productName} onChange={e => setProductName(e.target.value)} required maxLength={160} />
+            <Field label="Brand" name="brand" value={brand} onChange={e => setBrand(e.target.value)} required maxLength={80} />
             <Field label="Category" name="category" value={row.category || categories[0]} options={[...new Set([...categories, row.category].filter(Boolean))].map((category) => [category, category])} required />
             <Field label="Condition" name="condition" value={row.condition} required maxLength={80} />
             <Field label="Variant group" name="variant_group" value={row.variant_group} maxLength={100} placeholder="e.g. realme-12x-5g" />
-            <h3 className="border-t pt-3 font-bold sm:col-span-2">02. Variants and pricing</h3>
+            <h3 className="border-t pt-3 font-bold sm:col-span-2">02. Memory, colors and pricing</h3>
             <MemoryChoices selected={memories} setSelected={setMemories} editing={Boolean(row.id)} />
+            <ColorChoices selected={colors} setSelected={setColors} editing={Boolean(row.id)} />
             <p className="text-sm font-semibold sm:col-span-2">{Math.max(1, memories.length) * Math.max(1, colors.length)} product record(s) will be saved. Opening stock applies to each record.</p>
             <section className="grid gap-3 sm:col-span-2">
-              <h3 className="font-bold">Pricing and SKU by RAM + ROM</h3>
+              <h3 className="font-bold">Pricing and SKU by RAM + ROM + Color</h3>
               {pricedMemories.map(memory => {
                 const key = memoryPriceKey(memory);
                 const entry = pricing[key] || {};
                 return <div key={key} className="grid gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-3">
                   <div className="flex items-center justify-between gap-2"><h4 className="font-semibold">{[memory.ram && `${memory.ram} RAM`, memory.storage && `${memory.storage} ROM`].filter(Boolean).join(' + ') || 'Standard product'}</h4>{memories.length > 0 && <button type="button" aria-label="Remove memory variant" onClick={() => setMemories(old => old.filter(v => memoryPriceKey(v) !== key))}><X size={18}/></button>}</div>
-                  <label className="grid gap-1 text-sm font-semibold">SKU number
-                    <input type="text" maxLength={80} required value={entry.sku ?? ''} onChange={e => updatePrice(memory, 'sku', e.target.value)} placeholder="Enter unique SKU e.g. NP4A-8-128" />
-                  </label>
-                  {selectedColors.length > 1 && <p className="text-xs text-zinc-600">Color names will be appended to this SKU for each color variant.</p>}
+                  {selectedColors.map(color => {
+                    const id = skuKey(memory, color);
+                    return <label key={id} className="grid gap-1 text-sm font-semibold">Automatic SKU — {color || 'Default'}
+                      <input type="text" readOnly value={automaticSku(memory, color)} placeholder="Enter product name first" className="w-full bg-zinc-100 font-mono text-sm" />
+                    </label>;
+                  })}
                   <div className={formGrid}>
                     <label className="grid gap-1 text-sm font-semibold">Selling price (₹)
                       <input type="number" min="0" step="0.01" required value={entry.price ?? ''} onChange={e => updatePrice(memory, 'price', e.target.value)} placeholder="Enter selling price" />
@@ -266,9 +280,7 @@ function ProductEditor({ row, save, busy }) {
                 </div>;
               })}
             </section>
-            <h3 className="border-t pt-3 font-bold sm:col-span-2">03. Colors</h3>
-            <ColorChoices selected={colors} setSelected={setColors} editing={Boolean(row.id)} />
-            <h3 className="border-t pt-3 font-bold sm:col-span-2">04. Inventory and publishing</h3>
+            <h3 className="border-t pt-3 font-bold sm:col-span-2">03. Inventory and publishing</h3>
             <Field label="Low-stock threshold" name="low_stock_threshold" type="number" min={0} value={row.low_stock_threshold ?? 2} required />
             {!row.id && <Field label="Opening stock" name="stock" type="number" min={0} value={0} required />}
             {!row.id && <Field label="Opening stock reason" name="reason" maxLength={300} />}
