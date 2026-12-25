@@ -118,7 +118,15 @@ function MemoryChoices({ selected, setSelected, editing }) {
 const memoryPriceKey = (v) => JSON.stringify([v.ram.trim().toLowerCase(), v.storage.trim().toLowerCase()]);
 
 function ProductEditor({ row, save, busy }) {
-  const [images, setImages] = useState(() => [...new Set([row.image, ...(row.gallery_images ?? [])].filter(Boolean))]);
+  const [colorImages, setColorImages] = useState(() => new Map([[row.color || '', [...new Set([row.image, ...(row.gallery_images ?? [])].filter(Boolean))]]]));
+  const imagesFor = color => colorImages.get(color) ?? [];
+  function setImagesFor(color, update) {
+    setColorImages(current => {
+      const next = new Map(current);
+      next.set(color, update(current.get(color) ?? []));
+      return next;
+    });
+  }
   const [memories, setMemories] = useState(() => row.ram || row.storage ? [{ ram: row.ram || '', storage: row.storage || '' }] : []);
   const [colors, setColors] = useState(() => row.color ? [row.color] : []);
   const [formError, setFormError] = useState('');
@@ -132,7 +140,10 @@ function ProductEditor({ row, save, busy }) {
     const key = memoryPriceKey(memory);
     setPricing(current => ({ ...current, [key]: { ...current[key], [field]: value } }));
   }
-  const [newUrl, setNewUrl] = useState('');
+  const [newUrls, setNewUrls] = useState(() => new Map());
+  const selectedColors = colors.length ? colors : [''];
+  const missingImages = selectedColors.some(color => !imagesFor(color).length);
+  const [previewColor, setPreviewColor] = useState('');
   const [preview, setPreview] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -140,13 +151,14 @@ function ProductEditor({ row, save, busy }) {
   const [previewProduct, setPreviewProduct] = useState({});
   const archived = Boolean(row.archived_at);
 
-  async function upload(event) {
+  async function upload(event, color) {
+    const images = imagesFor(color);
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || uploading || images.length >= 12) return;
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-    if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setUploadStatus('Select a JPG, PNG, WebP, or AVIF under 5 MB.');
+    if (!allowedTypes.includes(file.type) || file.size > 4 * 1024 * 1024) {
+      setUploadStatus('Select a JPG, PNG, WebP, or AVIF under 4 MB.');
       return;
     }
     setUploading(true);
@@ -161,18 +173,18 @@ function ProductEditor({ row, save, busy }) {
         headers: { Authorization: `Bearer ${session.access_token}` },
         body: formData,
       });
-      const data = await response.json();
+      const data = await response.json().catch(() => { throw new Error(`Upload API returned a non-JSON response (${response.status}). Check /api/upload.`); });
       if (!response.ok || !data.url) throw new Error(data.error || 'Image upload failed.');
-      setImages(current => [...current, data.url].slice(0, 12));
+      setImagesFor(color, current => [...new Set([...current, data.url])].slice(0, 12));
     } catch (error) {
-      setUploadStatus(error.message || 'Image upload failed.');
+      setUploadStatus(`${color || 'Default'}: ${error.message || 'Image upload failed.'}`);
     } finally {
       setUploading(false);
     }
   }
 
-  function moveImage(index, direction) {
-    setImages((current) => {
+  function moveImage(color, index, direction) {
+    setImagesFor(color, (current) => {
       const next = [...current];
       [next[index], next[index + direction]] = [next[index + direction], next[index]];
       return next;
@@ -184,8 +196,12 @@ function ProductEditor({ row, save, busy }) {
       <form className="grid gap-5" onSubmit={(event) => {
         const values = fields(event);
         setFormError('');
+        if (uploading || missingImages || busy || archived) {
+          setFormError('Finish uploads and add at least one image for every selected color.');
+          return;
+        }
         const payload = {
-          ...values, image: images[0], gallery_images: images.slice(1), use_cases: lines(values.use_cases),
+          ...values, use_cases: lines(values.use_cases),
           active: values.active === 'on', featured: values.featured === 'on',
         };
         const selectedMemory = pricedMemories;
@@ -200,8 +216,7 @@ function ProductEditor({ row, save, busy }) {
             return;
           }
         }
-        const selectedColors = colors.length ? colors : [''];
-        const combinations = selectedMemory.flatMap(memory => selectedColors.map(color => ({ ...memory, color, ...pricing[memoryPriceKey(memory)] })));
+        const combinations = selectedMemory.flatMap(memory => selectedColors.map(color => ({ ...memory, color, ...pricing[memoryPriceKey(memory)], image: imagesFor(color)[0], gallery_images: imagesFor(color).slice(1) })));
         if (combinations.length === 1) {
           save('product.save', row.id, { ...payload, ...combinations[0] });
           return;
@@ -230,7 +245,7 @@ function ProductEditor({ row, save, busy }) {
           <section className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-700">
             <h3 className="font-bold text-zinc-900">Product variants</h3>
             <p className="mt-1">For new products, select multiple memory combinations and colors to create separate records with a shared variant group and unique SKUs. Existing products can edit one memory combination and color.</p>
-            <p className="mt-1">Enter a separate price and MRP for every memory combination. Selected colors share that combination’s pricing. Opening stock and images apply to each record.</p>
+            <p className="mt-1">Enter a separate price and MRP for every memory combination. Selected colors share that combination’s pricing. Opening stock applies to each record. Images are shared only by variants of the same color.</p>
           </section>
           <div className={formGrid}>
             <Field label="Product name" name="name" value={row.name} required maxLength={160} />
@@ -269,48 +284,56 @@ function ProductEditor({ row, save, busy }) {
             <Check name="active" checked={row.active}>Published</Check>
             <Check name="featured" checked={row.featured}>Featured on storefront</Check>
           </div>
-          <section className={sectionCard}>
-            <h3 className="font-bold">Product images</h3>
+          {selectedColors.map(color => {
+            const images = imagesFor(color);
+            const newUrl = newUrls.get(color) ?? '';
+            return (
+          <section key={color} className={sectionCard}>
+            <h3 className="font-bold">{color || "Default"} — Product images ({images.length}/12)</h3>
             <p className="mt-1 text-sm text-zinc-600">The first image is the storefront cover.</p>
             <ul className="my-3 grid gap-2">
               {images.map((src, index) => (
                 <li key={src} className="flex flex-wrap items-center gap-2 rounded-lg bg-zinc-50 p-2">
                   <img src={src} alt="" className="size-12 rounded-md object-contain" />
                   <span className="min-w-0 flex-1 truncate text-xs">{index === 0 ? 'Primary image' : src}</span>
-                  <button type="button" aria-label={`Move image ${index + 1} up`} disabled={!index} onClick={() => moveImage(index, -1)} className="grid size-8 place-items-center"><ArrowUp size={16} /></button>
-                  <button type="button" aria-label={`Move image ${index + 1} down`} disabled={index === images.length - 1} onClick={() => moveImage(index, 1)} className="grid size-8 place-items-center"><ArrowDown size={16} /></button>
-                  <button type="button" aria-label={`Remove image ${index + 1}`} onClick={() => setImages(images.filter((url) => url !== src))} className="grid size-8 place-items-center"><X size={16} /></button>
+                  <button type="button" aria-label={`Move image ${index + 1} up`} disabled={uploading || !index} onClick={() => moveImage(color, index, -1)} className="grid size-8 place-items-center"><ArrowUp size={16} /></button>
+                  <button type="button" aria-label={`Move image ${index + 1} down`} disabled={uploading || index === images.length - 1} onClick={() => moveImage(color, index, 1)} className="grid size-8 place-items-center"><ArrowDown size={16} /></button>
+                  <button type="button" disabled={uploading} aria-label={`Remove image ${index + 1}`} onClick={() => setImagesFor(color, current => current.filter(url => url !== src))} className="grid size-8 place-items-center"><X size={16} /></button>
                 </li>
               ))}
             </ul>
             <div className="flex flex-wrap gap-2">
-              <input aria-label="Image URL" value={newUrl} onChange={(event) => setNewUrl(event.target.value)} className="min-w-0 flex-1 text-sm" placeholder="https://…" />
-              <button type="button" disabled={images.length >= 12 || !/^(https:\/\/\S+|\/(?!\/)\S+)$/.test(newUrl.trim())} className="rounded-lg border px-3 text-sm font-bold" onClick={() => {
-                setImages([...new Set([...images, newUrl.trim()])]); setNewUrl('');
+              <input aria-label="Image URL" value={newUrl} onChange={(event) => setNewUrls(current => new Map(current).set(color, event.target.value))} className="min-w-0 flex-1 text-sm" placeholder="https://…" />
+              <button type="button" disabled={uploading || images.length >= 12 || !/^(https:\/\/\S+|\/(?!\/)\S+)$/.test(newUrl.trim())} className="rounded-lg border px-3 text-sm font-bold" onClick={() => {
+                setImagesFor(color, current => [...new Set([...current, newUrl.trim()])].slice(0, 12)); setNewUrls(current => new Map(current).set(color, ''));
               }}>Add URL</button>
             </div>
             <label className="mt-3 flex max-w-full flex-wrap items-center gap-2 text-sm font-bold">
               <Upload size={16} aria-hidden="true" /> {uploading ? 'Uploading…' : 'Upload photo'}
-              <input type="file" disabled={uploading || images.length >= 12} onChange={upload} accept="image/jpeg,image/png,image/webp,image/avif" className="max-w-full border-0 p-0 text-xs font-normal" />
+              <input type="file" disabled={uploading || images.length >= 12} onChange={event => upload(event, color)} accept="image/jpeg,image/png,image/webp,image/avif" className="max-w-full border-0 p-0 text-xs font-normal" />
             </label>
-            {uploadStatus && <p role="alert" className="mt-2 text-sm text-red-700">{uploadStatus}</p>}
           </section>
+            );
+          })}
+          {uploadStatus && <p role="alert" className="text-sm text-red-700">{uploadStatus}</p>}
         </fieldset>
         {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
         <div className="flex flex-wrap gap-2">
-          {!archived && <Save busy={busy || uploading || !images.length}>{row.id ? 'Save product' : colors.length > 1 ? `Create ${colors.length} color variants` : 'Create product'}</Save>}
+          {!archived && <Save busy={busy || uploading || missingImages}>{row.id ? 'Save product' : selectedColors.length * pricedMemories.length > 1 ? `Create ${selectedColors.length * pricedMemories.length} variants` : 'Create product'}</Save>}
           <button type="button" className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-bold" onClick={(event) => {
-            setPreviewProduct({ ...Object.fromEntries(new FormData(event.currentTarget.form)), color: colors.join(', ') });
+            setPreviewColor(selectedColors[0]);
+            setPreviewProduct({ ...Object.fromEntries(new FormData(event.currentTarget.form)), price: pricing[memoryPriceKey(pricedMemories[0])]?.price });
             setPreview(!preview);
           }}><Eye size={16} /> {preview ? 'Hide preview' : 'Preview product'}</button>
           {row.active && <a className="rounded-lg border px-4 py-2 text-sm font-bold" href={`/?product=${row.id}`} target="_blank" rel="noreferrer">View storefront</a>}
         </div>
       </form>
       {preview && <div className={`mt-4 ${sectionCard}`}>
-        {images[0] && <img alt="" src={images[0]} className="mb-3 h-36 w-full object-contain" />}
+        <label className="mb-3 grid gap-1 text-sm">Preview color<select value={selectedColors.includes(previewColor) ? previewColor : selectedColors[0]} onChange={event => setPreviewColor(event.target.value)}>{selectedColors.map(color => <option key={color} value={color}>{color || "Default"}</option>)}</select></label>
+        {imagesFor(selectedColors.includes(previewColor) ? previewColor : selectedColors[0])[0] && <img alt="" src={imagesFor(selectedColors.includes(previewColor) ? previewColor : selectedColors[0])[0]} className="mb-3 h-36 w-full object-contain" />}
         <h3 className="text-lg font-bold">{previewProduct.name || row.name || 'Product name'}</h3>
         <p className="text-sm text-zinc-600">{previewProduct.condition || row.condition}</p>
-        <p className="text-sm text-zinc-600">{previewProduct.color}</p>
+        <p className="text-sm text-zinc-600">{selectedColors.includes(previewColor) ? previewColor : selectedColors[0]}</p>
         <p className="mt-1 font-bold">{money(previewProduct.price || row.price || 0)}</p>
       </div>}
       {row.id && !archived && <div className="mt-5 border-t pt-5">
