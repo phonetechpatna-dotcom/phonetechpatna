@@ -104,6 +104,8 @@ function Storefront() {
   const [busy, setBusy] = useState(false);
 
   const [orderReference, setOrderReference] = useState('');
+  const [orderPayment, setOrderPayment] = useState('offline');
+  const unresolvedPayment = useRef(false);
 
   const productOrigin = useRef(null);
   const searchOnProductExit = useRef(false);
@@ -1006,8 +1008,127 @@ function Storefront() {
   // PLACE ORDER
   // ===================================================
 
+  async function handleOnlinePayment(payload) {
+    if (unresolvedPayment.current) throw new Error('Check your previous payment in My Orders before paying again.');
+    if (orderSubmitting.current || busy) return;
+    if (process.env.NEXT_PUBLIC_RAZORPAY_ENABLED !== 'true') {
+      throw new Error('Online payment is not enabled.');
+    }
+    if (!supabase) throw new Error('Supabase is not configured.');
+    orderSubmitting.current = true;
+    setBusy(true);
+    setMsg('');
+    let checkoutStarted = false;
+    let orderRequested = false;
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error || !data.session?.access_token) {
+        throw new Error('Please sign in again.');
+      }
+      const userId = data.session.user.id;
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${data.session.access_token}`,
+      };
+      if (!window.Razorpay) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          const timer = setTimeout(() => {
+            script.remove();
+            reject(new Error('Payment checkout loading timed out.'));
+          }, 15000);
+          script.onload = () => { clearTimeout(timer); resolve(); };
+          script.onerror = () => {
+            clearTimeout(timer);
+            script.remove();
+            reject(new Error('Unable to load Razorpay checkout.'));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      if (!window.Razorpay) throw new Error('Payment checkout unavailable.');
+      orderRequested = true;
+      const response = await fetch('/api/razorpay/create-order', {
+        method: 'POST', headers, body: JSON.stringify(payload),
+      });
+      const order = await response.json();
+      if (!response.ok || order.success !== true) {
+        throw new Error(order.error || 'Unable to initialize payment.');
+      }
+      const razorpayOrderId = order.razorpay_order_id || order.order_id;
+      if (!order.local_order_id || !razorpayOrderId || !order.key ||
+          !Number.isSafeInteger(order.amount) || order.amount <= 0 ||
+          order.currency !== 'INR') {
+        throw new Error('Invalid payment order response.');
+      }
+      const payment = await new Promise((resolve, reject) => {
+        let submitted = false;
+        const checkout = new window.Razorpay({
+          key: order.key,
+          order_id: razorpayOrderId,
+          amount: order.amount,
+          currency: order.currency,
+          name: 'Phone Tech',
+          description: 'Phone Tech Online Purchase',
+          prefill: order.customer || {},
+          theme: { color: '#e9a000' },
+          handler: (result) => { submitted = true; resolve(result); },
+          modal: { ondismiss: () => {
+            if (!submitted) reject(new Error('Checkout closed. Check My Orders before trying again.'));
+          } },
+        });
+        checkoutStarted = true;
+        checkout.open();
+      });
+      const { data: current } = await supabase.auth.getSession();
+      if (current.session?.user?.id !== userId) {
+        throw new Error('Session changed. Check My Orders after signing in again.');
+      }
+      const verification = await fetch('/api/razorpay/verify-payment', {
+        method: 'POST',
+        headers: { ...headers, Authorization: `Bearer ${current.session.access_token}` },
+        body: JSON.stringify({
+          local_order_id: order.local_order_id,
+          razorpay_order_id: payment.razorpay_order_id,
+          razorpay_payment_id: payment.razorpay_payment_id,
+          razorpay_signature: payment.razorpay_signature,
+        }),
+      });
+      const result = await verification.json();
+      if (!verification.ok || result.success !== true ||
+          result.payment_status !== 'paid' || result.order_id !== order.local_order_id) {
+        throw new Error(result.error || result.message || 'Payment confirmation pending.');
+      }
+      setOrderReference(String(result.order_id));
+      setOrderPayment('online');
+      const purchased = new Map();
+      for (const item of payload.items) {
+        const id = String(item.id);
+        purchased.set(id, (purchased.get(id) || 0) + Number(item.qty));
+      }
+      setCart(previous => (Array.isArray(previous) ? previous : [])
+        .map(item => ({ ...item, qty: Number(item.qty) - (purchased.get(String(item.id)) || 0) }))
+        .filter(item => item.qty > 0));
+      setPanel('order-success');
+    } catch (error) {
+      if (orderRequested) unresolvedPayment.current = true;
+      const message = (error?.message || 'Online payment could not be completed.') +
+        (checkoutStarted || orderRequested ? ' Check My Orders or contact support before paying again.' : '');
+      setMsg(message);
+      throw new Error(message);
+    } finally {
+      orderSubmitting.current = false;
+      setBusy(false);
+    }
+  }
+
   async function handleOrder(event) {
     event.preventDefault();
+    if (unresolvedPayment.current) {
+      setMsg('Check your previous payment in My Orders before ordering again.');
+      return;
+    }
 
     if (
       busy ||
@@ -1224,6 +1345,7 @@ function Storefront() {
       setOrderReference(
         String(reference)
       );
+      setOrderPayment('offline');
 
       // ===============================================
       // CLEAR PURCHASED PRODUCTS AFTER SUCCESS ONLY
@@ -1747,6 +1869,7 @@ function Storefront() {
                 session={session}
                 busy={busy}
                 onOrder={handleOrder}
+                onOnlinePayment={process.env.NEXT_PUBLIC_RAZORPAY_ENABLED === 'true' ? handleOnlinePayment : undefined}
                 onLogin={handleLogin}
               />
             )}
@@ -1890,7 +2013,7 @@ function Storefront() {
                     </span>
 
                     <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-                      Received
+                      {orderPayment === 'online' ? 'Confirmed' : 'Received'}
                     </span>
 
                   </div>
@@ -1902,7 +2025,7 @@ function Storefront() {
                     </span>
 
                     <span className="text-sm font-semibold">
-                      Offline Payment
+                      {orderPayment === 'online' ? 'Online Payment — Paid' : 'Offline Payment'}
                     </span>
 
                   </div>
