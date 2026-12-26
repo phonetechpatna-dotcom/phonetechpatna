@@ -12,20 +12,17 @@ export default function AccountPanel({
   checkout = false,
 }) {
   const { terms_url: checkoutTerms, privacy_url: checkoutPrivacy } = useStoreSettings();
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
-  const [countryCode, setCountryCode] = useState('+91');
-  const [sentPhone, setSentPhone] = useState('');
+  const [sentEmail, setSentEmail] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [agreed, setAgreed] = useState(false);
-  const validMobile = countryCode === '+91'
-    ? /^[6-9]\d{9}$/.test(phone)
-    : /^\+[1-9]\d{7,14}$/.test(`${countryCode}${phone}`) && phone.length >= 7;
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
-  // Send OTP to mobile number
+  // Send OTP to email address
   const handleSendOtp = async (e) => {
     e.preventDefault();
     if (!supabase || loading || busy || (checkout && !agreed)) return;
@@ -33,25 +30,9 @@ export default function AccountPanel({
     setError('');
     setMessage('');
 
-    const mobileNumber = phone.trim();
-
-    if (!/^\d{7,14}$/.test(mobileNumber)) {
-      setError('Please enter a valid mobile number.');
-      return;
-    }
-
-    if (
-      countryCode === '+91' &&
-      !/^[6-9]\d{9}$/.test(mobileNumber)
-    ) {
-      setError('Please enter a valid 10-digit Indian mobile number.');
-      return;
-    }
-
-    const fullPhone = `${countryCode}${mobileNumber}`;
-
-    if (!/^\+[1-9]\d{7,14}$/.test(fullPhone)) {
-      setError('Invalid international phone number.');
+    const normalizedEmail = email.trim();
+    if (!validEmail) {
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -59,7 +40,7 @@ export default function AccountPanel({
 
     try {
       const { error } = await supabase.auth.signInWithOtp({
-        phone: fullPhone,
+        email: normalizedEmail,
         options: {
           shouldCreateUser: true,
         },
@@ -67,10 +48,10 @@ export default function AccountPanel({
 
       if (error) throw error;
 
-      setSentPhone(fullPhone);
+      setSentEmail(normalizedEmail);
       setOtpSent(true);
       setOtp('');
-      setMessage('OTP sent successfully to your mobile number.');
+      setMessage('OTP sent successfully to your email address.');
     } catch (err) {
       setError(err.message || 'Unable to send OTP.');
     } finally {
@@ -81,6 +62,7 @@ export default function AccountPanel({
   // Verify OTP and sign in
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
+    if (!supabase || loading || busy || !sentEmail || (checkout && !agreed)) return;
 
     setError('');
     setMessage('');
@@ -94,9 +76,9 @@ export default function AccountPanel({
 
     try {
       const { error } = await supabase.auth.verifyOtp({
-        phone: sentPhone,
+        email: sentEmail,
         token: otp,
-        type: 'sms',
+        type: 'email',
       });
 
       if (error) throw error;
@@ -112,13 +94,14 @@ export default function AccountPanel({
 
   // Resend OTP
   const handleResendOtp = async () => {
+    if (!supabase || loading || busy || !sentEmail || (checkout && !agreed)) return;
     setError('');
     setMessage('');
     setLoading(true);
 
     try {
       const { error } = await supabase.auth.signInWithOtp({
-        phone: sentPhone,
+        email: sentEmail,
         options: {
           shouldCreateUser: true,
         },
@@ -137,6 +120,7 @@ export default function AccountPanel({
 
   // Sign out
   const handleSignOut = async () => {
+    if (!supabase || loading || busy) return;
     setLoading(true);
     setError('');
 
@@ -145,9 +129,9 @@ export default function AccountPanel({
 
       if (error) throw error;
 
-      setPhone('');
+      setEmail('');
       setOtp('');
-      setSentPhone('');
+      setSentEmail('');
       setOtpSent(false);
       setMessage('');
     } catch (err) {
@@ -167,11 +151,11 @@ export default function AccountPanel({
           </h3>
 
           <p className="mt-2 text-sm text-gray-500">
-            Registered mobile number
+            Registered email address
           </p>
 
           <p className="font-medium">
-            {session.user.phone || session.user.email}
+            {session.user.email || session.user.phone}
           </p>
 
           <p className="mt-2 text-sm text-green-600">
@@ -218,8 +202,8 @@ export default function AccountPanel({
 
         <p className="mt-1 text-sm text-gray-500">
           {otpSent
-            ? `Enter the 6-digit OTP sent to ${sentPhone}`
-            : 'Sign in or create an account using your mobile number.'}
+            ? `Enter the 6-digit OTP sent to ${sentEmail}`
+            : 'Sign in or create an account using your email address.'}
         </p>
       </div>}
 
@@ -228,43 +212,23 @@ export default function AccountPanel({
           onSubmit={handleSendOtp}
           className="grid gap-3"
         >
-          <label htmlFor={checkout ? 'checkout-mobile' : 'account-mobile'} className="text-sm font-medium text-zinc-700">
-            {checkout ? 'Enter your phone number' : 'Mobile Number'}
+          <label htmlFor={checkout ? 'checkout-email' : 'account-email'} className="text-sm font-medium text-zinc-700">
+            {checkout ? 'Enter your email address' : 'Email Address'}
           </label>
 
-          <div className={checkout ? 'flex gap-2 border-b border-zinc-300 pb-2' : 'flex gap-2'}>
-            <select
-              value={countryCode}
-              onChange={(e) => setCountryCode(e.target.value)}
-              className={checkout ? 'w-[4.25rem] shrink-0 border-0 bg-white px-1 py-2 font-semibold text-ink' : 'w-24 rounded-lg border px-2 py-3'}
-              aria-label="Country code"
-              disabled={loading || busy}
-            >
-              <option value="+91">{checkout ? '+91' : 'IN +91'}</option>
-              <option value="+1">{checkout ? '+1' : 'US +1'}</option>
-              <option value="+44">{checkout ? '+44' : 'UK +44'}</option>
-              <option value="+971">{checkout ? '+971' : 'UAE +971'}</option>
-              <option value="+61">{checkout ? '+61' : 'AU +61'}</option>
-            </select>
-
-            <input
-              type="tel"
-              name="phone"
-              id={checkout ? 'checkout-mobile' : 'account-mobile'}
-              value={phone}
-              onChange={(e) =>
-                setPhone(e.target.value.replace(/\D/g, ''))
-              }
-              placeholder="Enter mobile number"
-              maxLength={countryCode === '+91' ? 10 : 14}
-              inputMode="numeric"
-              autoComplete="tel-national"
-              aria-label="Mobile number"
-              className={checkout ? 'min-w-0 flex-1 border-0 px-1 py-2 text-base' : 'min-w-0 w-full rounded-lg border px-3 py-3'}
-              disabled={loading || busy}
-              required
-            />
-          </div>
+          <input
+            type="email"
+            name="email"
+            id={checkout ? 'checkout-email' : 'account-email'}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Enter email address"
+            autoComplete="email"
+            inputMode="email"
+            className="w-full rounded-lg border px-3 py-3"
+            disabled={loading || busy}
+            required
+          />
 
           {checkout && (
             <label className="mt-2 flex items-start gap-2.5 text-sm leading-relaxed text-zinc-700">
@@ -282,7 +246,7 @@ export default function AccountPanel({
                   <a href={checkoutPrivacy} target="_blank" rel="noopener noreferrer" className="font-semibold text-brand-dark underline">Privacy Policy</a>.
                 </span>
               ) : (
-                <span>I agree to receive a verification code by SMS from Phone Tech.</span>
+                <span>I agree to receive a verification code by email from Phone Tech.</span>
               )}
             </label>
           )}
@@ -290,11 +254,11 @@ export default function AccountPanel({
           <button
             type="submit"
             className={`btn-primary w-full ${checkout ? 'min-h-12 disabled:bg-zinc-200 disabled:text-zinc-500 disabled:opacity-100' : ''}`}
-            disabled={loading || busy || (checkout && (!supabase || !validMobile || !agreed))}
+            disabled={loading || busy || !supabase || !validEmail || (checkout && !agreed)}
           >
             {loading ? 'Sending OTP...' : checkout ? 'Continue' : 'Send OTP'}
           </button>
-          {checkout && !supabase && <p className="text-sm text-zinc-600">SMS verification is unavailable in this preview.</p>}
+          {checkout && !supabase && <p className="text-sm text-zinc-600">Email verification is unavailable in this preview.</p>}
         </form>
       ) : (
         <form
@@ -310,7 +274,7 @@ export default function AccountPanel({
             name="otp"
             value={otp}
             onChange={(e) =>
-              setOtp(e.target.value.replace(/\D/g, ''))
+              setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
             }
             placeholder="000000"
             maxLength={6}
@@ -338,12 +302,12 @@ export default function AccountPanel({
               onClick={() => {
                 setOtpSent(false);
                 setOtp('');
-                setSentPhone('');
+                setSentEmail('');
                 setError('');
                 setMessage('');
               }}
             >
-              Change Number
+              Change Email
             </button>
 
             <button
@@ -377,7 +341,7 @@ export default function AccountPanel({
       )}
 
       {!checkout && <p className="text-center text-xs text-gray-500">
-        Your mobile number is used for secure account authentication.
+        Your email address is used for secure account authentication.
       </p>}
     </div>
   );
