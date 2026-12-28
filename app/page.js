@@ -629,7 +629,9 @@ function Storefront() {
   // SELL STOREFRONT
   // ===================================================
 
+  const [sellVisit, setSellVisit] = useState(0);
   const openSellStorefront = () => {
+    setSellVisit((visit) => visit + 1);
     setStorefrontView('sell');
     setSelectedSellModel(null);
 
@@ -1664,6 +1666,8 @@ function Storefront() {
 
           {isSelling && (
             <SellStorefront
+              key={sellVisit}
+              onHome={goHome}
               products={products}
               selectedModel={selectedSellModel}
               onSelectModel={setSelectedSellModel}
@@ -1701,7 +1705,7 @@ function Storefront() {
                 />
 
                 <Services
-                  onSell={() => openSell()}
+                  onSell={openSellStorefront}
                   onShop={shopService}
                 />
 
@@ -1753,7 +1757,7 @@ function Storefront() {
                 {/* SELL PROMOTION */}
 
                 <SellPromo
-                  onSell={() => openSell()}
+                  onSell={openSellStorefront}
                 />
               </>
             )}
@@ -1788,7 +1792,7 @@ function Storefront() {
 
         <Footer
           onShop={goHome}
-          onSell={() => openSell()}
+          onSell={openSellStorefront}
           onAccount={() => open('account')}
           onCart={() => open('cart')}
         />
