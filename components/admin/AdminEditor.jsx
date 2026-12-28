@@ -144,29 +144,44 @@ function ProductEditor({ row, save, busy }) {
 
   async function upload(event, color) {
     const images = imagesFor(color);
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files || []);
     event.target.value = '';
-    if (!file || uploading || images.length >= 12) return;
+    if (!files.length || uploading || images.length >= 12) return;
     const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-    if (!allowedTypes.includes(file.type) || file.size > 4 * 1024 * 1024) {
-      setUploadStatus('Select a JPG, PNG, WebP, or AVIF under 4 MB.');
-      return;
-    }
+    const errors = [];
+    let remaining = 12 - images.length;
     setUploading(true);
     setUploadStatus('');
     try {
       const { data: { session }, error } = await supabase.auth.getSession();
       if (error || !session?.access_token) throw new Error('Please sign in again.');
-      const formData = new FormData();
-      formData.append('file', file);
-      const response = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        body: formData,
-      });
-      const data = await response.json().catch(() => { throw new Error(`Upload API returned a non-JSON response (${response.status}). Check /api/upload.`); });
-      if (!response.ok || !data.url) throw new Error(data.error || 'Image upload failed.');
-      setImagesFor(color, current => [...new Set([...current, data.url])].slice(0, 12));
+      for (const [index, file] of files.entries()) {
+        if (!remaining) {
+          errors.push(`Skipped ${files.length - index} file(s). Maximum 12 images per color.`);
+          break;
+        }
+        if (!allowedTypes.includes(file.type) || file.size > 4 * 1024 * 1024) {
+          errors.push(`${file.name} must be JPG, PNG, WebP or AVIF up to 4 MB.`);
+          continue;
+        }
+        setUploadStatus(`Uploading ${index + 1} of ${files.length}?`);
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          const response = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${session.access_token}` },
+            body: formData,
+          });
+          const data = await response.json().catch(() => { throw new Error(`Upload API returned a non-JSON response (${response.status}). Check /api/upload.`); });
+          if (!response.ok || !data.url) throw new Error(data.error || 'Image upload failed.');
+          setImagesFor(color, current => [...new Set([...current, data.url])].slice(0, 12));
+          remaining--;
+        } catch (error) {
+          errors.push(`${file.name} ? ${error.message || 'Upload failed.'}`);
+        }
+      }
+      setUploadStatus(errors.join(' '));
     } catch (error) {
       setUploadStatus(`${color || 'Default'}: ${error.message || 'Image upload failed.'}`);
     } finally {
@@ -297,7 +312,7 @@ function ProductEditor({ row, save, busy }) {
             return (
           <section key={color} className={sectionCard}>
             <h3 className="font-bold">{color || "Default"} — Product images ({images.length}/12)</h3>
-            <p className="mt-1 text-sm text-zinc-600">The first image is the storefront cover.</p>
+            <p className="mt-1 text-sm text-zinc-600">Select up to 12 photos per color, 4 MB each. The first image is the storefront cover.</p>
             <ul className="my-3 grid gap-2">
               {images.map((src, index) => (
                 <li key={src} className="flex flex-wrap items-center gap-2 rounded-lg bg-zinc-50 p-2">
@@ -316,13 +331,13 @@ function ProductEditor({ row, save, busy }) {
               }}>Add URL</button>
             </div>
             <label className="mt-3 flex max-w-full flex-wrap items-center gap-2 text-sm font-bold">
-              <Upload size={16} aria-hidden="true" /> {uploading ? 'Uploading…' : 'Upload photo'}
-              <input type="file" disabled={uploading || images.length >= 12} onChange={event => upload(event, color)} accept="image/jpeg,image/png,image/webp,image/avif" className="max-w-full border-0 p-0 text-xs font-normal" />
+              <Upload size={16} aria-hidden="true" /> {uploading ? 'Uploading…' : 'Upload photos'}
+              <input type="file" multiple disabled={uploading || images.length >= 12} onChange={event => upload(event, color)} accept="image/jpeg,image/png,image/webp,image/avif" className="max-w-full border-0 p-0 text-xs font-normal" />
             </label>
           </section>
             );
           })}
-          {uploadStatus && <p role="alert" className="text-sm text-red-700">{uploadStatus}</p>}
+          {uploadStatus && <p role="status" className={uploading ? "text-sm" : "text-sm text-red-700"}>{uploadStatus}</p>}
         </fieldset>
         {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
         <div className="flex flex-wrap gap-2">
