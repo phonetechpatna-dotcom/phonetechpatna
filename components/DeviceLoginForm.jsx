@@ -7,7 +7,7 @@ import {
   ArrowRight,
   ArrowLeft,
   LockKeyhole,
-  Smartphone,
+  Mail,
   X,
   Loader2,
   ShieldCheck,
@@ -22,20 +22,20 @@ export default function DeviceLoginForm({
 }) {
   const { device, image } = model;
 
-  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [agreed, setAgreed] = useState(false);
 
-  const [step, setStep] = useState('phone');
+  const [step, setStep] = useState('email');
   const [busy, setBusy] = useState(false);
 
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
   const [timer, setTimer] = useState(0);
-  const [sentPhone, setSentPhone] = useState('');
+  const [sentEmail, setSentEmail] = useState('');
 
-  const validPhone = /^[6-9]\d{9}$/.test(phone);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
   /* OTP RESEND TIMER */
 
@@ -54,7 +54,7 @@ export default function DeviceLoginForm({
   async function sendOtp(event) {
     event?.preventDefault();
 
-    if (busy) return;
+    if (busy || (step === 'otp' && timer > 0)) return;
 
     setError('');
     setMessage('');
@@ -64,8 +64,8 @@ export default function DeviceLoginForm({
       return;
     }
 
-    if (!validPhone) {
-      setError('Enter a valid 10-digit mobile number.');
+    if (!validEmail) {
+      setError('Enter a valid email address.');
       return;
     }
 
@@ -76,12 +76,12 @@ export default function DeviceLoginForm({
 
     setBusy(true);
 
-    const mobileNumber = `+91${phone}`;
+    const normalizedEmail = email.trim();
 
     try {
       const { error: authError } =
         await supabase.auth.signInWithOtp({
-          phone: mobileNumber,
+          email: normalizedEmail,
           options: {
             shouldCreateUser: true,
           },
@@ -89,13 +89,13 @@ export default function DeviceLoginForm({
 
       if (authError) throw authError;
 
-      setSentPhone(mobileNumber);
+      setSentEmail(normalizedEmail);
       setStep('otp');
       setOtp('');
       setTimer(60);
 
       setMessage(
-        'OTP sent successfully to your mobile number.'
+        'OTP sent successfully to your email address.'
       );
     } catch (err) {
       setError(err.message || 'Unable to send OTP.');
@@ -129,9 +129,9 @@ export default function DeviceLoginForm({
     try {
       const { data, error: authError } =
         await supabase.auth.verifyOtp({
-          phone: sentPhone,
+          email: sentEmail,
           token: otp,
-          type: 'sms',
+          type: 'email',
         });
 
       if (authError) throw authError;
@@ -144,7 +144,7 @@ export default function DeviceLoginForm({
       // successful OTP verification.
 
       onContinue({
-        phone: sentPhone,
+        email: sentEmail,
         user: data.user,
         session: data.session,
       });
@@ -158,17 +158,17 @@ export default function DeviceLoginForm({
     }
   }
 
-  /* CHANGE PHONE NUMBER */
+  /* CHANGE EMAIL */
 
-  function changePhone() {
-    setStep('phone');
+  function changeEmail() {
+    setStep('email');
     setOtp('');
     setError('');
     setMessage('');
   }
 
   return (
-    <div className="mx-auto min-h-[75vh] max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+    <div className="mx-auto max-w-xl overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
 
       {/* GOLD HEADER */}
 
@@ -179,7 +179,7 @@ export default function DeviceLoginForm({
           tabIndex={-1}
           className="text-xl font-black outline-none sm:text-2xl"
         >
-          {step === 'phone'
+          {step === 'email'
             ? 'Login/Signup'
             : 'Verify OTP'}
         </h1>
@@ -245,9 +245,9 @@ export default function DeviceLoginForm({
 
         </div>
 
-        {/* PHONE NUMBER FORM */}
+        {/* EMAIL FORM */}
 
-        {step === 'phone' && (
+        {step === 'email' && (
 
           <form
             onSubmit={sendOtp}
@@ -257,40 +257,29 @@ export default function DeviceLoginForm({
             <div>
 
               <label
-                htmlFor="sell-phone"
+                htmlFor="sell-email"
                 className="mb-3 block text-sm font-medium text-zinc-600"
               >
-                Enter your phone number
+                Enter your email address
               </label>
 
               <div className="flex items-center gap-3 border-b-2 border-zinc-300 pb-3 transition focus-within:border-brand">
 
-                <Smartphone
+                <Mail
                   size={20}
                   className="shrink-0 text-brand-dark"
                 />
 
-                <span className="border-r border-zinc-300 pr-3 text-lg font-semibold text-zinc-900">
-                  +91
-                </span>
-
                 <input
-                  id="sell-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  maxLength={10}
-                  value={phone}
+                  id="sell-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
                   onChange={(event) => {
-                    setPhone(
-                      event.target.value
-                        .replace(/\D/g, '')
-                        .slice(0, 10)
-                    );
-
+                    setEmail(event.target.value);
                     setError('');
                   }}
-                  placeholder="Enter your Mobile"
+                  placeholder="name@example.com"
                   disabled={busy}
                   required
                   className="min-w-0 flex-1 border-0 bg-transparent p-0 text-base text-zinc-900 outline-none ring-0 placeholder:text-zinc-400 focus:ring-0 sm:text-lg"
@@ -323,7 +312,7 @@ export default function DeviceLoginForm({
                 I agree to the{' '}
 
                 <a
-                  href="//orders/terms-and-conditions"
+                  href="/orders/terms-and-conditions"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="font-semibold text-brand-dark underline"
@@ -351,7 +340,7 @@ export default function DeviceLoginForm({
             <button
               type="submit"
               disabled={
-                busy || !validPhone || !agreed
+                busy || !validEmail || !agreed
               }
               className="btn-primary flex min-h-14 w-full items-center justify-center gap-3 rounded-xl text-base font-bold uppercase disabled:cursor-not-allowed disabled:bg-zinc-200 disabled:text-zinc-400 disabled:shadow-none"
             >
@@ -395,15 +384,15 @@ export default function DeviceLoginForm({
               </div>
 
               <h2 className="text-xl font-bold text-zinc-900">
-                Verify your mobile number
+                Verify your email address
               </h2>
 
               <p className="mt-3 text-sm text-zinc-500">
                 Enter the 6-digit OTP sent to
               </p>
 
-              <p className="mt-1 font-bold text-zinc-900">
-                {sentPhone}
+              <p className="mt-1 break-words font-bold text-zinc-900">
+                {sentEmail}
               </p>
 
             </div>
@@ -478,12 +467,12 @@ export default function DeviceLoginForm({
 
             <button
               type="button"
-              onClick={changePhone}
+              onClick={changeEmail}
               disabled={busy}
               className="mx-auto flex items-center justify-center gap-2 text-sm font-bold text-brand-dark"
             >
               <ArrowLeft size={17} />
-              Change mobile number
+              Change email address
             </button>
 
           </form>
@@ -522,7 +511,7 @@ export default function DeviceLoginForm({
 
           <ShieldCheck size={17} />
 
-          Secure mobile verification
+          Secure email verification
 
         </div>
 

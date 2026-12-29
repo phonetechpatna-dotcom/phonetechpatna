@@ -1469,10 +1469,12 @@ function Storefront() {
           device,
           condition,
 
-          ...(deviceCondition && {
-            condition_answers:
-              deviceCondition,
-          }),
+          condition_answers: {
+            ...deviceCondition,
+            deviceType: sellDeviceType || undefined,
+            verifiedEmail: deviceCondition?.verifiedEmail ||
+              (session?.user?.email_confirmed_at ? session.user.email : undefined),
+          },
         });
 
       if (error) {

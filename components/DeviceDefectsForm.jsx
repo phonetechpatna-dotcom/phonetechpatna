@@ -141,6 +141,10 @@ const functionalDefects = [
   },
 ];
 
+export const defectLabels = new Map(
+  [...screenDefects, ...functionalDefects].map(({ id, title }) => [id, title])
+);
+
 function DeviceIllustration({ item }) {
   const Icon = item.icon;
 

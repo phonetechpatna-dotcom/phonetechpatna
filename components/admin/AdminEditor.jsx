@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { categories } from '@/lib/products';
 import { fulfillment, leadStatuses, roleLabels, statusLabel } from '@/lib/admin';
 import { money } from '@/lib/utils';
+import { defectLabels } from '@/components/DeviceDefectsForm';
 
 export function Field({ label, name, value, type = 'text', options, required, ...props }) {
   return (
@@ -490,6 +491,48 @@ function ReviewEditor({ row, save, busy, request }) {
   );
 }
 
+function SellSubmission({ row }) {
+  const data = row.condition_answers ?? {};
+  const yesNo = (value) => typeof value === 'boolean' ? (value ? 'Yes' : 'No') : null;
+  const selections = (items) => {
+    if (!Array.isArray(items)) return null;
+    return items.filter((id) => typeof id === 'string')
+      .map((id) => defectLabels.get(id) || id.replaceAll('_', ' '))
+      .join(', ') || 'None selected';
+  };
+  const details = [
+    ['Customer', row.name],
+    ['Mobile number', row.phone],
+    ['Email', data.verifiedEmail || data.email],
+    ['Device type', data.deviceType],
+    ['Device', row.device],
+    ['Overall condition', row.condition],
+    ['Can make and receive calls', yesNo(data.calls)],
+    ['Touchscreen works', yesNo(data.touch)],
+    ['Original screen', yesNo(data.originalScreen)],
+    ['Screen and body issues', selections(data.screenDefects)],
+    ['Functional issues', selections(data.functionalDefects)],
+    ['Other issues', !data.screenDefects && !data.functionalDefects && selections(data.defects)],
+    ['Accessories', Array.isArray(data.accessories)
+      ? selections(data.accessories) : null],
+    ['Original box', !Array.isArray(data.accessories) && yesNo(data.originalBox)],
+    ['Submitted', row.created_at && new Date(row.created_at).toLocaleString('en-IN')],
+  ];
+  return (
+    <section className="min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 p-4">
+      <h3 className="font-bold">Sell request details</h3>
+      <dl className="mt-2 divide-y divide-zinc-200 text-sm">
+        {details.map(([label, value]) => typeof value === 'string' && value && (
+          <div key={label} className="grid gap-1 py-2 sm:grid-cols-[40%_1fr]">
+            <dt className="text-zinc-600">{label}</dt>
+            <dd className="min-w-0 break-words font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 function SellEditor({ row, save, busy, request }) {
   const [staff, setStaff] = useState([]);
   const [error, setError] = useState('');
@@ -502,7 +545,7 @@ function SellEditor({ row, save, busy, request }) {
   const hasCurrent = staff.some((member) => member.user_id === row.assigned_to);
   return (
     <form className="grid gap-4" onSubmit={(event) => save('sell.update', row.id, fields(event))}>
-      <p className="text-sm"><b>{row.name}</b> · {row.phone} · {row.condition}</p>
+      <SellSubmission row={row} />
       {row.condition_answers && <details><summary className="cursor-pointer font-semibold">Submitted condition answers</summary><Json value={row.condition_answers} /></details>}
       <Field label="Status" name="lead_status" value={row.lead_status} options={leadStatuses} />
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <Field key={staff.length} label="Assigned to" name="assigned_to" value={row.assigned_to}

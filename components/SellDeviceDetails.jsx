@@ -131,7 +131,7 @@ function SellDeviceFlow({
         'original_box'
       ),
 
-      verifiedPhone: authData.phone,
+      verifiedEmail: authData.email,
 
       userId: authData.user.id,
     });
@@ -150,15 +150,15 @@ function SellDeviceFlow({
           await supabase.auth.getUser();
 
         // Skip login only if the customer
-        // already has a confirmed phone number.
+        // already has a confirmed email address.
 
         if (
           !error &&
-          data.user?.phone &&
-          data.user?.phone_confirmed_at
+          data.user?.email &&
+          data.user?.email_confirmed_at
         ) {
           completeAssessment({
-            phone: data.user.phone,
+            email: data.user.email,
             user: data.user,
           });
 
@@ -298,14 +298,7 @@ function SellDeviceFlow({
             'device-accessories-heading'
           )
         }
-        onContinue={(authData) => {
-
-          // Called only after successful
-          // mobile OTP verification.
-
-          completeAssessment(authData);
-
-        }}
+        onContinue={completeAssessment}
       />
     );
   }
