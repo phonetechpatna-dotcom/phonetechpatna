@@ -343,6 +343,13 @@ export default function Footer({
                     Customer Assistance
                   </p>
 
+                  <a
+                    href="tel:+917367995006"
+                    className="mt-1 inline-flex min-h-11 items-center text-base font-semibold text-brand-light hover:underline"
+                  >
+                    +91 7367995006
+                  </a>
+
                   <p className="mt-1 text-sm leading-6 text-zinc-400">
 
                     <a
